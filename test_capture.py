@@ -6,6 +6,7 @@ import time
 import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -17,6 +18,7 @@ from PySide6.QtCore import QDateTime, Qt
 
 import UI
 from db_worker import DBWorker
+from herramientas.nueva_planta import crear
 from heatmap import Sample, bucket_contributions, load_map_stations
 from heatmap_ui import (
     NO_DATA_GREY, HeatmapWindow, dwell_history_style, history_style, live_style, severity_color,
@@ -709,6 +711,26 @@ class TransferRuleTests(unittest.TestCase):
         self.assertEqual(
             dwell_history_style([("permanencia", 9.0, "completo", None)], True, "conjunto", 3.0, 3.0)
             [0].name(), "#e74c3c")
+
+    def test_new_plant_folder_loads_proposed_rules_without_station_lists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            plant = crear("demo", "10.0.0.1", "192.168.0.1", root=Path(directory))
+            path = plant / "plc_config.json"
+            config = json.loads(path.read_text(encoding="utf-8"))
+            config["plcs"][0].update({
+                "dwell_rules": [{"zone": "Z_ZONE", "stations": ["A_ST"]}],
+                "field_templates": {
+                    "PalletPresent": {"tag": "{name}.PALLET_DATA.PalletPresent", "type": "BOOL"},
+                    "AutoOn": {"tag": "{name}.AUTO_ON", "type": "BOOL"},
+                    "ZoneOK": {"tag": "{name}.ZONE_OK", "type": "BOOL"},
+                },
+            })
+            path.write_text(json.dumps(config), encoding="utf-8")
+            plc = create_plcs_from_config(str(path))[0]
+            self.assertEqual({tag.name for tag in plc.tags},
+                             {"A_ST.PALLET_DATA.PalletPresent", "Z_ZONE.AUTO_ON", "Z_ZONE.ZONE_OK"})
+            with self.assertRaises(SystemExit):
+                crear("demo", "10.0.0.1", "192.168.0.1", root=Path(directory))
 
     def test_invalid_rule_is_rejected(self):
         with open(PLANT_CONFIG, encoding="utf-8") as file:

@@ -1,6 +1,23 @@
+"""
+Extrae del L5X los XML ligeros que usa el análisis, sin hardware ni históricos.
+
+    python herramientas/limpiar_l5x.py <planta>
+"""
 import sys
 import os
 import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def ruta_l5x(plant_dir):
+    """El único programa exportado de la carpeta de la planta."""
+    programs = sorted(Path(plant_dir).glob("*.[Ll]5[Xx]"))
+    if len(programs) != 1:
+        raise SystemExit(f"Se esperaba un único .L5X en {plant_dir}; hay {len(programs)}.")
+    return programs[0]
+
 
 def dividir_l5x(ruta_l5x, carpeta_salida="tmp_l5x"):
     if not os.path.exists(ruta_l5x):
@@ -47,6 +64,7 @@ def dividir_l5x(ruta_l5x, carpeta_salida="tmp_l5x"):
     print(f"Archivos generados en '{carpeta_salida}/': udts.xml, aois.xml, tags.xml, programs.xml")
 
 if __name__ == "__main__":
-    archivo = sys.argv[1] if len(sys.argv) > 1 else "plantas/fuenlabrada/Fuenlabrada_ANDINE_20261126.L5X"
-    salida = sys.argv[2] if len(sys.argv) > 2 else "tmp_l5x/fuenlabrada"
-    dividir_l5x(archivo, salida)
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    planta = sys.argv[1]
+    dividir_l5x(ruta_l5x(ROOT / "plantas" / planta), ROOT / "tmp_l5x" / planta)

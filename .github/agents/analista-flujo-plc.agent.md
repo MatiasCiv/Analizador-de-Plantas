@@ -11,23 +11,25 @@ y contrato de transferencia.
 
 ## Automatización de mapeo L5X + PFD (.xlsx)
 Cuando el usuario indique una carpeta de planta (`plantas/<planta>/`) con un
-archivo `.L5X` y un plano PFD en `.xlsx`:
-1. Ejecuta `python limpiar_l5x.py plantas/<planta>/<archivo.L5X> tmp_l5x/<planta>`
-   para generar `aois.xml`, `tags.xml` y `programs.xml` ligeros sin hardware
-   ni históricos, y realiza el análisis exclusivamente sobre esos XML
-   extraídos para no saturar el contexto.
-2. Inspecciona `tags.xml` y `aois.xml` (junto con `udts.xml` si se extrae)
-   para identificar el tipo de dato (UDT) real de cada estación y zona en
-   esa planta y versión exacta (no asumas nombres de miembros de otras
-   plantas).
-3. Ejecuta un script de cruce contra `plantas/<planta>/<plano_pfd>.xlsx`
-   para listar todas las estaciones dibujadas en el plano y verificar cuáles
-   existen realmente en `tags.xml` (y en qué ámbito: `Controller` vs
-   `Program:`), descartando o marcando como no disponibles las que no existan.
-4. Incluye en el Contrato de Transferencia el JSON completo propuesto
-   (`plantas/<planta>/plc_config.json`, con `stations`, `fields` mapeados a
-   sus tags reales, `zone`, `poll_group` y `pfd_xlsx`) para que
-   `Desarrollador de aplicación` lo aplique tras la aprobación del usuario.
+archivo `.L5X` y un plano PFD en `.xlsx`, usa primero las herramientas del
+proyecto para no leer el programa entero:
+
+1. Si la carpeta no existe, `python herramientas/nueva_planta.py <planta>`
+   crea sus plantillas (no sobrescribe plantas existentes).
+2. `python herramientas/analizar_planta.py <planta>` extrae los XML en
+   `tmp_l5x/<planta>/` (con `herramientas/limpiar_l5x.py`) y genera
+   `informe.txt` (clasificación de cada tag del plano, motivos y celdas
+   fusionadas) y `propuesta.json` (reglas para `plc_config.json`). Con
+   `--comparar` muestra las diferencias frente a la configuración actual:
+   úsalo cuando cambie la versión del programa.
+3. No des la propuesta por válida: los criterios y nombres de miembros vienen
+   del estándar de Fuenlabrada. Comprueba en los XML los tipos (UDT) de esta
+   planta, revisa los motivos de las estaciones sin regla y una muestra de las
+   que sí la tienen. Si la herramienta no sirve para esta planta, dilo y
+   propón el cambio.
+4. Incluye en el Contrato de Transferencia la propuesta revisada, con IP,
+   `pfd_xlsx` y ámbito (`Controller` o `Program:`), para que
+   `Desarrollador de aplicación` la aplique tras la aprobación del usuario.
 
 ## Asignación de reglas por estación
 Clasifica cada estación del PFD, sin dejar ninguna sin explicar. Decide

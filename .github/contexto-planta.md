@@ -18,11 +18,15 @@ para evitar mezclar configuraciones, planos o bases de datos entre fábricas:
   celdas combinadas).
 - `plantas/<planta>/plc_config.json` y `plc_test.json`: contrato de variables,
   rutas CIP y parámetros de sondeo específicos de esa planta.
+- `plantas/<planta>/mapa.json` (opcional): lista de estaciones por capa y modo
+  para el cálculo antiguo (`map_file`). Las plantas con reglas no lo necesitan.
 - `plantas/<planta>/data/scada.db` y `scada_test.db`: históricos SQLite
   aislados de producción y pruebas para esa planta.
 - `tmp_l5x/<planta>/`: carpeta temporal (excluida de Git) donde
-  `limpiar_l5x.py` extrae `aois.xml`, `tags.xml` y `programs.xml` sin hardware
-  ni históricos para no saturar la ventana de contexto.
+  `herramientas/limpiar_l5x.py` extrae `aois.xml`, `tags.xml` y `programs.xml`
+  sin hardware ni históricos para no saturar la ventana de contexto.
+- `herramientas/`: `nueva_planta.py` (alta de carpeta), `limpiar_l5x.py` y
+  `analizar_planta.py` (propuesta de reglas e informe).
 
 Los agentes deben operar siempre sobre la carpeta `plantas/<planta>/`
 indicada por el usuario sin alterar archivos ni bases de datos de otras
@@ -30,8 +34,8 @@ plantas.
 
 ## Flujo entre agentes
 
-1. **Analista de flujo PLC** ejecuta `limpiar_l5x.py` sobre el `.L5X` de la
-   planta, estudia offline `aois.xml`, `tags.xml`, `programs.xml`, el
+1. **Analista de flujo PLC** ejecuta `herramientas/analizar_planta.py` sobre la
+   planta, revisa offline `aois.xml`, `tags.xml`, `programs.xml`, el
    estándar, el PFD `.xlsx` y la aplicación existente. Entrega un **Contrato
    de Transferencia** con propuesta de variables, mapeo JSON, reglas,
    almacenamiento y pruebas con evidencias y dudas.

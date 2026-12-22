@@ -93,9 +93,10 @@ CONFIGURACIÓN ACTUAL DE FUENLABRADA:
   el tiempo válido frente al periodo completo para evitar confundir baja
   cobertura con ausencia de espera. El botón «Ahora» actualiza el final del
   periodo antes de calcular.
-- El modo requerido por equipo está en `heatmap.py`: se usa AUTO_RUN para
-  los equipos cuyo paso 700 lo exige, AUTO_ON para los que lo usan y
-  AUTO_ON más ZONE_OK para STOP_SEQ y PL4_S20. Una transición de modo,
+- El modo requerido por equipo del cálculo antiguo está en el `mapa.json` de
+  la planta (`required`): AUTO_RUN para los equipos cuyo paso 700 lo exige,
+  AUTO_ON para los que lo usan y AUTO_ON más ZONE_OK para STOP_SEQ y PL4_S20.
+  Una transición de modo,
   lectura fallida o separación excesiva excluye el intervalo; las duraciones
   entre muestras son estimaciones, no observación continua. Los tags de un
   mismo ciclo no son necesariamente simultáneos.
@@ -107,9 +108,8 @@ CONFIGURACIÓN ACTUAL DE FUENLABRADA:
   no identifica la sesión y podría mezclar capturas simultáneas. A 300 ms,
   30 estaciones producen como máximo unas 259.200 filas de resumen al día,
   además de eventos; sigue siendo necesario medir tamaño, escrituras,
-  latencia y retención antes de producción. `data/pfd_fuenlabrada.png` es
-  una copia renderizada del PFD: si cambia el plano, hay que actualizarla
-  y volver a verificar todas las posiciones de los marcadores.
+  latencia y retención antes de producción. El plano se dibuja desde el PFD
+  `.xlsx` indicado en `pfd_xlsx`.
 - Los seis bancos RB se muestran como sin dato, sin leer un estado no
   validado. No se leen sensores físicos. La asociación de zonas y las rutas
   deben contrastarse antes de usar el sistema con el PLC real.
@@ -177,6 +177,11 @@ CONFIGURACIÓN POR PLANTA Y PILOTO DE REGLAS (FUENLABRADA):
   usa `plantas/fuenlabrada/plc_config.json`, `plc_test.json`, el PFD de esa
   carpeta y `plantas/fuenlabrada/data/`. Sin `--planta` se sigue usando
   `config/` y `data/`, sin reglas de transferencia.
+- El motor no contiene nombres de PLC, estaciones ni planos. Una planta nueva
+  se crea con `python herramientas/nueva_planta.py <planta>` y sus reglas se
+  proponen con `python herramientas/analizar_planta.py <planta>` (ver
+  `--comparar` para revisar cambios de versión del programa). Las estaciones
+  del cálculo antiguo están en `mapa.json`, enlazado con `map_file`.
 - `transfer_rules` define en el JSON 49 reglas anterior → estación →
   posterior (el piloto CC4S1 → CC4S2 → CC4S3 y las demás estaciones STOP con
   el mismo enclavamiento). El código no contiene esos tags. Sus señales se
