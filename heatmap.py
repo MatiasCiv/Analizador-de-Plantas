@@ -1,8 +1,9 @@
+"""Cálculo del mapa a partir de muestras; las estaciones las define cada planta."""
+import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 
-PILOT_PLC = "PLC_FUENLABRADA"
 BUCKET_SECONDS = 10
 
 
@@ -10,190 +11,16 @@ BUCKET_SECONDS = 10
 class StationRule:
     layer: str
     required: tuple[str, ...]
-    rect: tuple[int, int, int, int]
 
 
-RUN = ("auto_run",)
-ON = ("auto_on",)
-ON_AND_OK = ("auto_on", "zone_ok")
-
-# Positions are derived from the corresponding cells in the Fuenlabrada PFD.
-
-STATIONS = {
-    # ==========================================================
-    # ZONA AI0 (Alimentación Línea 1 - Entrada 0)
-    # ==========================================================
-    "L1_AI0_CT1": StationRule("salida", RUN, (1724, 515, 30, 29)),
-    "L1_AI0_CC1S1": StationRule("salida", RUN, (1692, 515, 30, 29)),
-    "L1_AI0_CC1S2": StationRule("salida", RUN, (1661, 515, 30, 29)),
-    "L1_AI0_CC1S3": StationRule("salida", RUN, (1629, 515, 30, 29)),
-    "L1_AI0_CC1S4": StationRule("salida", RUN, (1597, 515, 30, 29)),
-    "L1_AI0_CC1S5": StationRule("salida", RUN, (1565, 515, 30, 29)),
-    "L1_AI0_CC1S6": StationRule("salida", RUN, (1534, 515, 30, 29)),
-    "L1_AI0_NR1": StationRule("salida", RUN, (1470, 515, 30, 29)),
-    "L1_AI0_CC2S2": StationRule("salida", RUN, (1438, 515, 30, 29)),
-
-    # ==========================================================
-    # ZONA AI2 (Alimentación Línea 1 - Entrada 2)
-    # ==========================================================
-    "L1_AI2_CC1S1": StationRule("salida", RUN, (1248, 515, 30, 29)),
-    "L1_AI2_NR1": StationRule("salida", RUN, (1184, 515, 30, 29)),
-    "L1_AI2_CC3S1": StationRule("salida", RUN, (1152, 515, 30, 29)),
-    "L1_AI2_CC4S1": StationRule("salida", RUN, (1121, 515, 30, 29)),
-    "L1_AI2_CC4S2": StationRule("salida", RUN, (1089, 515, 30, 29)),
-    "L1_AI2_CC4S3": StationRule("salida", RUN, (1057, 515, 30, 29)),
-    "L1_AI2_CC5S2": StationRule("salida", RUN, (993, 454, 30, 29)),
-    "L1_AI2_CC5S3": StationRule("salida", RUN, (993, 424, 30, 29)),
-
-    # ==========================================================
-    # ZONA RL0 (Robots y Bucle RL0)
-    # ==========================================================
-
-    "L1_RL0_CC1S1": StationRule("salida", RUN, (771, 364, 30, 44)),
-    "L1_RL0_CC1S2": StationRule("salida", RUN, (771, 424, 30, 44)),
-    "L1_RL0_CC1S3": StationRule("salida", RUN, (771, 480, 30, 34)),    "L1_RL0_CC2LP9": StationRule("salida", RUN, (549, 515, 30, 29)),
-    "L1_RL0_CC2LP8": StationRule("salida", RUN, (581, 515, 30, 29)),
-    "L1_RL0_CC2LP7": StationRule("salida", RUN, (612, 515, 30, 29)),
-    "L1_RL0_CC2LP6": StationRule("salida", RUN, (644, 515, 30, 29)),
-    "L1_RL0_CC2LP5": StationRule("salida", RUN, (676, 515, 30, 29)),
-    "L1_RL0_CC2LP4": StationRule("salida", RUN, (708, 515, 30, 29)),
-    "L1_RL0_CC2LP3": StationRule("salida", RUN, (739, 515, 30, 29)),
-    "L1_RL0_CC2LP2": StationRule("salida", RUN, (771, 515, 30, 29)),
-    "L1_RL0_CC2LP1": StationRule("salida", RUN, (803, 515, 30, 29)),
-    "L1_RL0_CC12S4": StationRule("salida", RUN, (835, 515, 30, 29)),
-    "L1_RL0_CC12S3": StationRule("salida", RUN, (867, 515, 30, 29)),
-    "L1_RL0_CC12S2": StationRule("salida", RUN, (898, 515, 30, 29)),
-    "L1_RL0_CC12S1": StationRule("salida", RUN, (930, 515, 30, 29)),
-    "L1_RL0_NR1": StationRule("salida", RUN, (962, 515, 30, 29)),
-    "L1_RL0_CC11S1": StationRule("salida", RUN, (1025, 515, 30, 29)),
-    "L1_RL0_RC1S1": StationRule("salida", RUN, (549, 545, 30, 29)),
-    "L1_RL0_RC1S2": StationRule("salida", RUN, (581, 545, 30, 29)),
-    "L1_RL0_RC1S3": StationRule("salida", RUN, (612, 545, 30, 29)),
-    "L1_RL0_RC1S4": StationRule("salida", RUN, (644, 545, 30, 29)),
-    "L1_RL0_RC2S1": StationRule("salida", RUN, (676, 545, 30, 29)),
-    "L1_RL0_RC2S2": StationRule("salida", RUN, (708, 545, 30, 29)),
-    "L1_RL0_RC2S3": StationRule("salida", RUN, (739, 545, 30, 29)),
-    "L1_RL0_RC2S4": StationRule("salida", RUN, (771, 545, 30, 29)),
-    "L1_RL0_RC2S5": StationRule("salida", RUN, (803, 545, 30, 29)),
-    "L1_RL0_CC3": StationRule("salida", RUN, (867, 545, 30, 29)),
-    "L1_RL0_CT2": StationRule("salida", RUN, (898, 545, 30, 29)),
-
-    # ==========================================================
-    # ZONA KL1 (Clasificación Klippa 1)
-    # ==========================================================
-    "L1_KL1_CT1": StationRule("salida", RUN, (993, 394, 30, 29)),
-    "L1_KL1_CC2S1": StationRule("salida", RUN, (1025, 394, 30, 29)),
-    "L1_KL1_CC2S2": StationRule("salida", RUN, (1057, 394, 30, 29)),
-    "L1_KL1_CC2S3": StationRule("salida", RUN, (1089, 394, 30, 29)),
-    "L1_KL1_CC2S4": StationRule("salida", RUN, (1121, 394, 30, 29)),
-    "L1_KL1_CC2S5": StationRule("salida", RUN, (1152, 394, 30, 29)),
-    "L1_KL1_CC3S1": StationRule("salida", RUN, (1184, 394, 30, 29)),
-    "L1_KL1_CC3S2": StationRule("salida", RUN, (1216, 394, 30, 29)),
-
-    # ==========================================================
-    # ZONA KL2 (Clasificación Klippa 2 - Calibración Piloto)
-    # ==========================================================
-    "L1_KL2_CC2": StationRule("salida", RUN, (1311, 424, 30, 29)),
-    "L1_KL2_CC3": StationRule("salida", RUN, (1311, 333, 30, 29)),
-    "L1_KL2_CT1": StationRule("salida", RUN, (1279, 424, 30, 29)),
-    "L1_KL2_CT2": StationRule("salida", RUN, (1279, 333, 30, 29)),
-    "L1_KL2_CC1": StationRule("salida", ON_AND_OK, (1343, 394, 30, 29)),
-    "L1_KL2_CC1S1": StationRule("salida", ON_AND_OK, (1248, 394, 30, 29)),
-    "L1_KL2_CC1S2": StationRule("salida", ON_AND_OK, (1279, 394, 30, 29)),
-    "L1_KL2_CC4S1": StationRule("salida", ON_AND_OK, (1248, 333, 30, 29)),
-    "L1_KL2_CC4S2": StationRule("salida", ON_AND_OK, (1216, 333, 30, 29)),
-    "L1_KL2_CC4S3": StationRule("salida", ON_AND_OK, (1184, 333, 30, 29)),
-    "L1_KL2_RC1S1": StationRule("salida", ON_AND_OK, (1294, 364, 15, 29)),
-    "L1_KL2_RC1S2": StationRule("salida", ON_AND_OK, (1279, 364, 15, 29)),
-
-    # ==========================================================
-    # ZONAS CL1 y CL2 (Líneas de Clasificación / Reparación)
-    # ==========================================================
-    "L1_CL1_CC1S1": StationRule("salida", RUN, (835, 595, 30, 38)),
-    "L1_CL1_CC1S2": StationRule("salida", RUN, (835, 635, 30, 38)),
-    "L1_CL1_RN1": StationRule("salida", RUN, (835, 675, 30, 38)),
-    "L1_CL1_CT1": StationRule("salida", RUN, (835, 726, 30, 29)),
-    "L1_CL1_CC3S3": StationRule("salida", RUN, (867, 726, 30, 29)),
-    "L1_CL1_CC3S2": StationRule("salida", RUN, (898, 726, 30, 29)),
-    "L1_CL1_CC3S1": StationRule("salida", RUN, (962, 726, 30, 29)),
-    "L1_CL2_CC1S1": StationRule("salida", RUN, (1025, 545, 30, 30)),
-    "L1_CL2_CC1S2": StationRule("salida", RUN, (1025, 577, 30, 30)),
-    "L1_CL2_CC1S3": StationRule("salida", RUN, (1025, 609, 30, 30)),
-    "L1_CL2_CC1S4": StationRule("salida", RUN, (1025, 641, 30, 38)),
-    "L1_CL2_CC1S5": StationRule("salida", RUN, (1025, 681, 30, 38)),
-    "L1_CL2_CC1S6": StationRule("salida", RUN, (1025, 726, 30, 29)),
-
-    # ==========================================================
-    # ZONAS CD (Líneas 1 y 2 - Descarga / Clasificación Derecha)
-    # ==========================================================
-    "L1_CD_CC2S4": StationRule("salida", RUN, (1629, 545, 30, 29)),
-    "L1_CD_CC2S3": StationRule("salida", RUN, (1629, 575, 30, 29)),
-    "L1_CD_CC2S2": StationRule("salida", RUN, (1629, 606, 30, 29)),
-    "L1_CD_CC2S1": StationRule("salida", RUN, (1629, 636, 30, 29)),
-    "L1_CD_CC1S7": StationRule("salida", RUN, (1629, 666, 30, 29)),
-    "L1_CD_CC1S6": StationRule("salida", RUN, (1629, 696, 30, 29)),
-    "L1_CD_CC1S5": StationRule("salida", RUN, (1629, 726, 30, 29)),
-    "L1_CD_CC1S4": StationRule("salida", RUN, (1629, 756, 30, 29)),
-    "L1_CD_CC1S3": StationRule("salida", RUN, (1629, 817, 30, 29)),
-    "L1_CD_CC1S2": StationRule("salida", RUN, (1629, 847, 30, 29)),
-    "L1_CD_CC1S1": StationRule("salida", RUN, (1629, 877, 30, 29)),
-    "L2_CD_CC2S4": StationRule("salida", ON, (1470, 545, 30, 29)),
-    "L2_CD_CC2S3": StationRule("salida", ON, (1470, 575, 30, 29)),
-    "L2_CD_CC2S2": StationRule("salida", ON, (1470, 606, 30, 29)),
-    "L2_CD_CC2S1": StationRule("salida", ON, (1470, 636, 30, 29)),
-    "L2_CD_CC1S2": StationRule("salida", ON, (1470, 666, 30, 29)),
-    "L2_CD_CC1S1": StationRule("salida", ON, (1470, 696, 30, 29)),
-    "L2_CD_RC3S1": StationRule("salida", ON, (1470, 756, 30, 29)),
-    "L2_CD_RC2": StationRule("salida", ON, (1470, 787, 30, 29)),
-    "L2_CD_RC1": StationRule("salida", ON, (1470, 787, 30, 29)),
-
-    # ==========================================================
-    # ZONAS PL1, PL2, PL3, PL4 y PS (Apiladores y Salidas)
-    # ==========================================================
-    "L1_PL1_CC1S1": StationRule("salida", RUN, (898, 756, 30, 29)),
-    "L1_PL1_CC1S2": StationRule("salida", RUN, (898, 817, 30, 29)),
-    "L1_PL1_CC1S3": StationRule("salida", RUN, (898, 847, 30, 29)),
-    "L1_PL1_RC1S1": StationRule("salida", RUN, (898, 877, 30, 29)),
-    "L1_PL1_RC1S2": StationRule("salida", RUN, (898, 877, 30, 29)),
-    "L1_PL1_CC2S1": StationRule("salida", RUN, (930, 968, 30, 29)),
-    "L1_PL1_CC2S2": StationRule("salida", RUN, (930, 998, 30, 29)),
-    "L1_PL1_CC2S3": StationRule("salida", RUN, (930, 1028, 30, 29)),
-    "L1_PL2_ST1": StationRule("salida", RUN, (858, 1058, 30, 29)),
-    "L1_PL2_SC1": StationRule("salida", RUN, (898, 1088, 30, 29)),
-    "L1_PL2_TTA": StationRule("salida", RUN, (898, 1148, 30, 29)),
-    "L1_PL2_SC2": StationRule("salida", RUN, (962, 1148, 30, 29)),
-    "L1_PL3_ST1": StationRule("salida", RUN, (826, 1058, 30, 29)),
-    "L1_PL3_SC1": StationRule("salida", RUN, (858, 1088, 30, 29)),
-    "L1_PL4_CC1S1": StationRule("salida", ON_AND_OK, (1089, 787, 30, 29)),
-    "L1_PL4_RC1S1": StationRule("salida", ON_AND_OK, (1089, 817, 30, 29)),
-    "L1_PL4_RC1S2": StationRule("salida", ON_AND_OK, (1089, 817, 30, 29)),
-    "L1_PL4_CC2S1": StationRule("salida", ON_AND_OK, (1089, 907, 30, 29)),
-    "L1_PL4_CC3S1": StationRule("salida", ON_AND_OK, (1089, 938, 30, 29)),
-    "L1_PL4_S20": StationRule("salida", ON_AND_OK, (993, 968, 30, 29)),
-    "L1_PL4_SC1": StationRule("salida", ON_AND_OK, (1057, 998, 30, 29)),
-    "L1_PL4_SC2": StationRule("salida", ON_AND_OK, (1057, 1058, 30, 29)),
-    "L1_PS_S20": StationRule("salida", RUN, (1629, 922, 30, 29)),
-    "L2_PS_CC1S1": StationRule("salida", ON, (1470, 877, 30, 29)),
-    "L2_PS_RC2S1": StationRule("salida", ON, (1470, 847, 30, 29)),
-    "L2_PS_S20": StationRule("salida", ON, (1470, 922, 30, 29)),
-    # ==========================================================
-    # ZONAS SI (Acumulación Salida Líneas 1 y 2)
-    # ==========================================================
-    "L1_SI_SC1": StationRule("acumulacion", RUN, (1788, 1088, 30, 29)),
-    "L1_SI_SC2": StationRule("acumulacion", RUN, (1677, 1088, 30, 29)),
-    "L1_SI_CT1": StationRule("acumulacion", RUN, (1629, 1088, 30, 29)),
-    "L1_SI_SC3": StationRule("acumulacion", RUN, (1629, 1058, 30, 29)),
-    "L1_SI_SC4": StationRule("acumulacion", RUN, (1629, 1028, 30, 29)),
-    "L1_SI_SC5": StationRule("acumulacion", RUN, (1629, 998, 30, 29)),
-    "L1_SI_SC6": StationRule("acumulacion", RUN, (1629, 968, 30, 29)),
-    "L2_SI_SC1": StationRule("acumulacion", ON, (1311, 1088, 30, 29)),
-    "L2_SI_SC2": StationRule("acumulacion", ON, (1423, 1088, 30, 29)),
-    "L2_SI_CT1": StationRule("acumulacion", ON, (1470, 1088, 30, 29)),
-    "L2_SI_SC3": StationRule("acumulacion", ON, (1470, 1058, 30, 29)),
-    "L2_SI_SC4": StationRule("acumulacion", ON, (1470, 1028, 30, 29)),
-    "L2_SI_SC5": StationRule("acumulacion", ON, (1470, 998, 30, 29)),
-    "L2_SI_SC6": StationRule("acumulacion", ON, (1470, 968, 30, 29))
-}
+def load_map_stations(path) -> dict[str, StationRule]:
+    """Lee el map_file de una planta: grupos con layer, required y stations."""
+    with open(path, "r", encoding="utf-8") as file:
+        groups = json.load(file)
+    return {
+        station: StationRule(group["layer"], tuple(group["required"]))
+        for group in groups for station in group["stations"]
+    }
 
 
 @dataclass(frozen=True)

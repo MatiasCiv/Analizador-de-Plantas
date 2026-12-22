@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 from PySide6.QtCore import QObject, Signal, Slot
 
-from heatmap import PILOT_PLC, STATIONS, bucket_contributions, sample_from_record
+from heatmap import bucket_contributions, sample_from_record
 
 
 class DBWorker(QObject):
@@ -188,7 +188,7 @@ class DBWorker(QObject):
                 if not record.get("_heatmap_sample", False):
                     continue
                 station = record["station"]
-                if record["plc"] != PILOT_PLC or station not in STATIONS:
+                if record["plc"] is None or record.get("_heatmap_rule") is None:
                     raise ValueError(f"Estación de mapa no configurada: {record['plc']}/{station}")
                 current = sample_from_record(record)
                 key = (record["plc"], station)
@@ -202,7 +202,8 @@ class DBWorker(QObject):
                         clock_reversed.remove(key)
                     continue
                 if old is not None:
-                    for start, valid, waiting in bucket_contributions(old, current, STATIONS[station]):
+                    for start, valid, waiting in bucket_contributions(
+                            old, current, record["_heatmap_rule"]):
                         buckets.append((
                             self.capture_id, self.capture_started, record["plc"], station,
                             start.strftime("%Y-%m-%d %H:%M:%S.000"), valid, waiting,

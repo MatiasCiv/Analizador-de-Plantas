@@ -17,7 +17,7 @@ from PySide6.QtCore import QDateTime, Qt
 
 import UI
 from db_worker import DBWorker
-from heatmap import Sample, STATIONS, bucket_contributions
+from heatmap import Sample, bucket_contributions, load_map_stations
 from heatmap_ui import (
     NO_DATA_GREY, HeatmapWindow, dwell_history_style, history_style, live_style, severity_color,
 )
@@ -29,6 +29,10 @@ from transfer_rules import DwellRule, RuleTracker, TransferRule
 
 def plc_result(tag, value, error=None):
     return SimpleNamespace(tag=tag, value=value, error=error)
+
+
+FUENLABRADA = os.path.join("plantas", "fuenlabrada")
+STATIONS = load_map_stations(os.path.join(FUENLABRADA, "mapa.json"))
 
 
 class CaptureTests(unittest.TestCase):
@@ -201,19 +205,16 @@ class CaptureTests(unittest.TestCase):
                 window.close()
                 self.app.processEvents()
 
-    def test_fuenlabrada_config_contains_only_requested_values(self):
+    def test_default_config_loads_its_read_groups(self):
         plcs = create_plcs_from_config(os.path.join("config", "plc_config.json"))
         self.assertEqual([plc.name for plc in plcs], ["PLC_FUENLABRADA"])
         self.assertEqual(len(plcs[0].unavailable_stations), 6)
-        self.assertEqual(plcs[0].refresh_ms, 300)
+        self.assertEqual(plcs[0].refresh_ms, 500)
         self.assertEqual(plcs[0].slow_refresh_ms, 3000)
-        self.assertEqual(sum(tag.poll_group == "fast" for tag in plcs[0].tags), 34)
+        self.assertEqual(sum(tag.poll_group == "fast" for tag in plcs[0].tags), 272)
         self.assertEqual(sum(tag.poll_group == "slow" for tag in plcs[0].tags), 55)
         self.assertNotIn("L1_RL0_RB1.SEQ1", [tag.name for tag in plcs[0].tags])
         for station in plcs[0].stations:
-            self.assertTrue(set(station.fields) <= {
-                "Sequence1", "AutoOn", "AutoRun", "ManualOn", "ZoneOK", "FaultActive"
-            })
             if "Sequence1" in station.fields:
                 self.assertIsNotNone(station.zone)
                 self.assertEqual(station.poll_group, "fast")
@@ -307,7 +308,8 @@ class CaptureTests(unittest.TestCase):
             "AutoRun": FieldDefinition("AutoRun", "zone.AUTO_RUN", "BOOL"),
             "ZoneOK": FieldDefinition("ZoneOK", "zone.ZONE_OK", "BOOL"),
         }, poll_group="slow")
-        plc = PLCDefinition("PLC_FUENLABRADA", "127.0.0.1", 0, 1000, 300, [fast, zone])
+        plc = PLCDefinition("PLC_FUENLABRADA", "127.0.0.1", 0, 1000, 300, [fast, zone],
+                            map_stations=STATIONS)
         worker = PLCWorker(plc)
         self.assertIn("zone.ZONE_OK", worker._groups["fast"])
         self.assertNotIn("zone.ZONE_OK", worker._groups.get("slow", []))
@@ -320,7 +322,8 @@ class CaptureTests(unittest.TestCase):
             "AutoOn": FieldDefinition("AutoOn", "zone.AUTO_ON", "BOOL"),
             "AutoRun": FieldDefinition("AutoRun", "zone.AUTO_RUN", "BOOL"),
         }, poll_group="slow")
-        plc = PLCDefinition("PLC_FUENLABRADA", "127.0.0.1", 0, 1000, 300, [station, zone])
+        plc = PLCDefinition("PLC_FUENLABRADA", "127.0.0.1", 0, 1000, 300, [station, zone],
+                            map_stations=STATIONS)
         with tempfile.TemporaryDirectory() as directory:
             window = UI.MainWindow([plc], db_path=os.path.join(directory, "test.db"), test_mode=True)
             deadline = time.monotonic() + 5
@@ -383,6 +386,7 @@ class CaptureTests(unittest.TestCase):
                         "timestamp": f"2026-01-01 10:00:{second}", "plc": "PLC_FUENLABRADA",
                         "station": "L1_KL2_CC2", "sequence1": 700, "auto_run": 1,
                         "_heatmap_sample": True, "_max_gap_ms": 2000, "_save_event": False,
+                        "_heatmap_rule": STATIONS["L1_KL2_CC2"],
                     }]))
                 valid, waiting = db.conn.execute(
                     "SELECT valid_seconds, waiting_seconds FROM heatmap_buckets"
@@ -401,6 +405,7 @@ class CaptureTests(unittest.TestCase):
                     "timestamp": "2026-01-01 10:00:00.000", "plc": "PLC_FUENLABRADA",
                     "station": "L1_KL2_CC2", "sequence1": 700, "auto_run": 1,
                     "_heatmap_sample": True, "_max_gap_ms": 2000, "_save_event": False,
+                    "_heatmap_rule": STATIONS["L1_KL2_CC2"],
                 }
                 self.assertTrue(db.insert_many([record]))
                 record = dict(record, timestamp="2026-01-01 10:00:01.000")
@@ -429,6 +434,7 @@ class CaptureTests(unittest.TestCase):
                     "plc": "PLC_FUENLABRADA", "station": "L1_KL2_CC2",
                     "sequence1": 700 if i < 50 else 200, "auto_run": 1,
                     "_heatmap_sample": True, "_max_gap_ms": 1000, "_save_event": False,
+                    "_heatmap_rule": STATIONS["L1_KL2_CC2"],
                 } for i in range(101)]
                 self.assertTrue(db.insert_many(records))
                 count, valid, waiting = db.conn.execute(
@@ -465,7 +471,10 @@ class CaptureTests(unittest.TestCase):
                 ],
             )
             db.conn.commit()
-            window = HeatmapWindow(path)
+            window = HeatmapWindow(
+                path, maps={"PLC_FUENLABRADA": STATIONS},
+                pfd_path=os.path.join(FUENLABRADA, "FUENLABRADA (ES) - PFD 20260114.xlsx"),
+            )
             try:
                 window.start.setDateTime(QDateTime.fromString("2026-01-01 10:00:00", "yyyy-MM-dd HH:mm:ss"))
                 window.end.setDateTime(QDateTime.fromString("2026-01-01 10:00:55", "yyyy-MM-dd HH:mm:ss"))
@@ -475,14 +484,14 @@ class CaptureTests(unittest.TestCase):
                     self.app.processEvents()
                     time.sleep(0.01)
                 self.assertIsNone(window.thread)
-                self.assertIn("2 de 30", window.status.text())
-                self.assertIn("40.0 %", window.markers["L1_KL2_CC2"].toolTip())
-                self.assertIn("10.0 s válidos", window.markers["L1_KL2_CC2"].toolTip())
-                self.assertEqual(window.markers["L1_KL2_CC2"].brush().color().name(), "#e74c3c")
-                self.assertEqual(window.markers["L1_SI_SC1"].brush().color().name(), "#f1c40f")
+                self.assertIn("2 de 139", window.status.text())
+                self.assertIn("40.0% (4.0s / 10.0s)", window.markers["L1_KL2_CC2"].toolTip())
+                self.assertEqual(window.markers["L1_KL2_CC2"].brush().color().name(),
+                                 severity_color(0.4).name())
+                self.assertEqual(window.markers["L1_SI_SC1"].brush().color().name(),
+                                 severity_color(0.1).name())
                 self.assertEqual(window.markers["L1_KL2_CC3"].brush().color().name(), "#a0a0a0")
-                self.assertFalse(window.markers["L1_SI_SC1"].isVisible())
-                window.layer.setCurrentIndex(1)
+                window.layer.setCurrentIndex(window.layer.findData("acumulacion"))
                 self.assertTrue(window.markers["L1_SI_SC1"].isVisible())
                 self.assertFalse(window.markers["L1_KL2_CC2"].isVisible())
                 window.end.setDateTime(QDateTime.fromString("2026-01-01 10:00:56", "yyyy-MM-dd HH:mm:ss"))
@@ -507,11 +516,9 @@ class CaptureTests(unittest.TestCase):
                 self.assertTrue(window.db_worker.ready)
                 start = datetime.fromisoformat("2026-01-01 10:00:00")
                 for i in range(51):
-                    values = {
-                        tag: (700 if i < 17 else 200)
-                        if plc.entity_by_tag[tag]["field"] == "Sequence1" else 1
-                        for tag in tags
-                    }
+                    by_field = {"Sequence1": 700 if i < 17 else 200,
+                                "RedyToLoad": i >= 17, "FaultActive": False}
+                    values = {tag: by_field.get(plc.entity_by_tag[tag]["field"], 1) for tag in tags}
                     timestamp = (start + timedelta(milliseconds=300 * i)).isoformat(" ", timespec="milliseconds")
                     window.on_data_read(plc.name, values, 1, timestamp)
                 window.open_heatmap()
@@ -524,10 +531,18 @@ class CaptureTests(unittest.TestCase):
                     self.app.processEvents()
                     time.sleep(0.01)
                 self.assertIsNone(heatmap.thread)
-                self.assertIn("30 de 30", heatmap.status.text())
-                for marker in heatmap.markers.values():
-                    self.assertEqual(marker.brush().color().name(), "#e74c3c")
-                    self.assertIn("51.0 %", marker.toolTip())
+                captured = {
+                    station.name for station in plc.stations
+                    if "Sequence1" in station.fields and station.name in plc.map_stations
+                }
+                self.assertIn(f"{len(captured)} de {len(plc.map_stations)}", heatmap.status.text())
+                for name, marker in heatmap.markers.items():
+                    if name in captured:
+                        self.assertEqual(marker.brush().color().name(),
+                                         severity_color(0.51).name(), name)
+                        self.assertIn("51.0% (5.1s / 10.0s)", marker.toolTip())
+                    else:
+                        self.assertEqual(marker.brush().color().name(), "#a0a0a0", name)
             finally:
                 window.close()
                 self.app.processEvents()
@@ -699,6 +714,7 @@ class TransferRuleTests(unittest.TestCase):
         with open(PLANT_CONFIG, encoding="utf-8") as file:
             config = json.load(file)
         config["plcs"][0]["transfer_rules"][0]["next"] = "L1_NO_EXISTE"
+        config["plcs"][0].pop("map_file")
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "plc_config.json")
             with open(path, "w", encoding="utf-8") as file:

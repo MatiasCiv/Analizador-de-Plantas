@@ -14,8 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from heatmap import (
-    BUCKET_SECONDS, PILOT_PLC, STATIONS,
-    compute_station_severity, severity_to_rgb,
+    BUCKET_SECONDS, compute_station_severity, severity_to_rgb,
 )
 
 DEFAULT_GREEN = QColor(46, 204, 113, 180)
@@ -165,11 +164,13 @@ class HeatmapReader(QObject):
     finished = Signal(object)
     error = Signal(str)
 
-    def __init__(self, path, start, end):
+    def __init__(self, path, start, end, maps=None):
         super().__init__()
         self.path = path
         self.start = start
         self.end = end
+        self.plcs = [name for name, stations in (maps or {}).items() if stations]
+        self.map_stations = {name for stations in (maps or {}).values() for name in stations}
 
     @Slot()
     def run(self):
@@ -182,7 +183,8 @@ class HeatmapReader(QObject):
                 ).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
 
                 # 1. Tiempos de ocupación / retención desde heatmap_buckets
-                rows = conn.execute("""
+                plc_filter = f"plc IN ({', '.join('?' * len(self.plcs))})"
+                rows = conn.execute(f"""
                     SELECT station, SUM(valid_seconds), SUM(waiting_seconds)
                     FROM (
                         SELECT station, valid_seconds, waiting_seconds,
@@ -191,11 +193,11 @@ class HeatmapReader(QObject):
                                 ORDER BY capture_started DESC, capture_id DESC
                             ) AS rank
                         FROM heatmap_buckets
-                        WHERE plc = ? AND bucket_start >= ? AND bucket_start <= ?
+                        WHERE {plc_filter} AND bucket_start >= ? AND bucket_start <= ?
                     )
                     WHERE rank = 1
                     GROUP BY station
-                """, (PILOT_PLC, self.start, last_start))
+                """, (*self.plcs, self.start, last_start))
 
                 totals = {
                     station: {
@@ -208,19 +210,19 @@ class HeatmapReader(QObject):
                 }
 
                 # 2. Tiempos reales de transferencia (800/801 -> 900 o unloading -> unloaded) desde events
-                ev_rows = conn.execute("""
+                ev_rows = conn.execute(f"""
                     SELECT station, timestamp, sequence1, unloading, unloaded
                     FROM events
-                    WHERE plc = ? AND entity = 'STATION'
+                    WHERE {plc_filter} AND entity = 'STATION'
                       AND timestamp >= ? AND timestamp <= ?
                     ORDER BY station, timestamp ASC
-                """, (PILOT_PLC, self.start, self.end))
+                """, (*self.plcs, self.start, self.end))
 
                 tx_start_by_station = {}
                 last_ts_by_station = {}
 
                 for station, ts_str, seq1, unloading, unloaded in ev_rows:
-                    if station not in STATIONS:
+                    if station not in self.map_stations:
                         continue
                     try:
                         ts = datetime.fromisoformat(ts_str)
@@ -273,9 +275,13 @@ class HeatmapReader(QObject):
 
 
 class HeatmapWindow(QMainWindow):
-    def __init__(self, db_path, rules=(), pfd_path=None, base_time_s=5.0):
+    def __init__(self, db_path, rules=(), pfd_path=None, base_time_s=5.0, maps=None):
         super().__init__()
         self.db_path = db_path
+        self.maps = maps or {}
+        self.map_stations = {
+            name: rule for stations in self.maps.values() for name, rule in stations.items()
+        }
         self.rules = {rule.station: rule for _, rule in rules}
         self.live = {}
         self.thread = None
@@ -380,16 +386,16 @@ class HeatmapWindow(QMainWindow):
         self.view.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         layout.addWidget(self.view)
 
-        xlsx_path = pfd_path or os.path.join(
-            os.path.dirname(os.path.abspath(__file__)),
-            "plantas", "fuenlabrada", "FUENLABRADA (ES) - PFD 20260114.xlsx",
-        )
-        self.markers = render_xlsx_to_scene(
-            xlsx_path=xlsx_path,
-            scene=self.scene,
-            known_stations=set(STATIONS) | set(self.rules),
-            default_station_color=NO_DATA_GREY,
-        )
+        self.markers = {}
+        if pfd_path:
+            self.markers = render_xlsx_to_scene(
+                xlsx_path=pfd_path,
+                scene=self.scene,
+                known_stations=set(self.map_stations) | set(self.rules),
+                default_station_color=NO_DATA_GREY,
+            )
+        else:
+            self.status.setText("La configuración de la planta no tiene un plano (pfd_xlsx).")
         cells = {}
         for name, marker in self.markers.items():
             for item in marker.items:
@@ -458,11 +464,11 @@ class HeatmapWindow(QMainWindow):
         layer = self.layer.currentData()
         self.station.clear()
         visible_names = []
-        for name, rule in STATIONS.items():
-            if name not in self.markers:
-                continue
-            visible = (layer == "todas") or (rule.layer == layer)
-            self.markers[name].setVisible(visible)
+        for name, marker in self.markers.items():
+            # Las estaciones sin capa definida se muestran siempre
+            rule = self.map_stations.get(name)
+            visible = layer == "todas" or rule is None or rule.layer == layer
+            marker.setVisible(visible)
             if visible:
                 visible_names.append(name)
         for name in sorted(visible_names):
@@ -521,6 +527,7 @@ class HeatmapWindow(QMainWindow):
             self.db_path,
             start.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3],
             end.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3],
+            self.maps,
         )
         self.reader.moveToThread(self.thread)
         self.thread.started.connect(self.reader.run)
@@ -596,7 +603,7 @@ class HeatmapWindow(QMainWindow):
             )
 
         if self.last_totals:
-            total = len(self.rules) if self.rules else len(STATIONS)
+            total = len(self.rules) if self.rules else len(self.map_stations)
             label = "con regla y datos" if self.rules else "con actividad registrada"
             self.status.setText(
                 f"{calculated} de {total} estaciones {label}. "

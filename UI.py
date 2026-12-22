@@ -28,7 +28,6 @@ from ui_tools import safe_log, should_log_event, create_plc_visual_card
 from plc_worker import PLCWorker
 from plc_factory import create_plcs_from_config
 from query_ui import QueryWindow
-from heatmap import PILOT_PLC, STATIONS
 from heatmap_ui import HeatmapWindow
 from datetime import datetime
 
@@ -374,9 +373,9 @@ class MainWindow(QMainWindow):
                      ]
                 )
                 sequence = station.fields.get("Sequence1")
+                heatmap_rule = plc.map_stations.get(station.name)
                 heatmap_sample = (
-                    plc.name == PILOT_PLC
-                    and station.name in STATIONS
+                    heatmap_rule is not None
                     and sequence is not None
                     and sequence.tag in values
                 )
@@ -393,6 +392,7 @@ class MainWindow(QMainWindow):
                     "entity": station.entity,
                     "_save_event": save_event,
                     "_heatmap_sample": heatmap_sample,
+                    "_heatmap_rule": heatmap_rule,
                     "_max_gap_ms": int(3 * (plc.refresh_ms + max(latency or 0, 0))),
 
                     # ==================================
@@ -575,6 +575,7 @@ class MainWindow(QMainWindow):
                 rules=rules,
                 pfd_path=next((plc.pfd_path for plc in self.plcs if plc.pfd_path), None),
                 base_time_s=self.plcs[0].base_time_s if self.plcs else 5.0,
+                maps={plc.name: plc.map_stations for plc in self.plcs},
             )
             self.heatmap_window.update_live(self.live_snapshots)
         except FileNotFoundError as error:

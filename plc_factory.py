@@ -7,6 +7,7 @@ from plc_definition import (
     StationDefinition,
     FieldDefinition,
 )
+from heatmap import load_map_stations
 from transfer_rules import DwellRule, TransferRule
 
 
@@ -180,6 +181,14 @@ def create_plcs_from_config(path: str) -> List[PLCDefinition]:
         rules = _parse_rules(plc_cfg)
         _add_rule_only_stations(plc_cfg, rules, stations)
 
+        map_stations = {}
+        if plc_cfg.get("map_file"):
+            map_path = os.path.join(os.path.dirname(os.path.abspath(path)), plc_cfg["map_file"])
+            try:
+                map_stations = load_map_stations(map_path)
+            except (OSError, KeyError, ValueError, TypeError) as error:
+                raise PLCConfigError(f"map_file inválido en PLC {name}: {error}")
+
         plcs.append(
             PLCDefinition(
                 name=name,
@@ -193,6 +202,7 @@ def create_plcs_from_config(path: str) -> List[PLCDefinition]:
                 transfer_rules=_validate_rules(rules, stations),
                 pfd_path=pfd_path,
                 base_time_s=float(base_time_s),
+                map_stations=map_stations,
             )
         )
 

@@ -3,8 +3,6 @@ from threading import Event
 from PySide6.QtCore import QObject, Signal
 from pycomm3 import LogixDriver
 
-from heatmap import PILOT_PLC, STATIONS
-
 
 class PLCWorker(QObject):
     # =============================
@@ -41,8 +39,8 @@ class PLCWorker(QObject):
         }
         zone_ok_zones = {
             station.zone for station in self.plc_def.stations
-            if self.plc_def.name == PILOT_PLC and station.name in STATIONS
-            and "zone_ok" in STATIONS[station.name].required
+            if station.name in self.plc_def.map_stations
+            and "zone_ok" in self.plc_def.map_stations[station.name].required
             and station.poll_group == "fast" and station.zone
         }
         zone_tags.update(

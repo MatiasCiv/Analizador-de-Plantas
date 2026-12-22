@@ -5,7 +5,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QPen
 from PySide6.QtWidgets import QGraphicsScene
 
-STATION_PATTERN = re.compile(r"\b(L[12]_[A-Z0-9]+_[A-Z0-9]+)\b")
+# Palabras de una celda; solo cuentan como estación las que la planta declara
+WORD_PATTERN = re.compile(r"\w+")
 
 # Factores de conversión de unidades Excel a píxeles de pantalla
 COL_WIDTH_SCALE = 9.0
@@ -123,7 +124,7 @@ def render_xlsx_to_scene(
 
             # Buscar si la celda representa una o varias estaciones conocidas
             matches = list(dict.fromkeys(
-                m for m in STATION_PATTERN.findall(text) if m in known_stations))
+                m for m in WORD_PATTERN.findall(text) if m in known_stations))
 
             if matches:
                 # Un solo rectángulo por celda, compartido por las estaciones fusionadas

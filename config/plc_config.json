@@ -2,7 +2,7 @@
   "general": {
     "default_refresh_ms": 500,
     "slow_refresh_ms": 3000,
-    "pfd_xlsx": "FUENLABRADA (ES) - PFD 20260114.xlsx",
+    "pfd_xlsx": "../plantas/fuenlabrada/FUENLABRADA (ES) - PFD 20260114.xlsx",
     "default_base_time_s": 5.0,
     "min_refresh_ms": 100,
     "max_refresh_ms": 2000,
@@ -15,6 +15,7 @@
       "ip": "10.24.146.53",
       "slot": 0,
       "timeout_ms": 1000,
+      "map_file": "../plantas/fuenlabrada/mapa.json",
       "stations": [
         {
           "name": "L1_AI0_CC1S1",
