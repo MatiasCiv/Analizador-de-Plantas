@@ -83,7 +83,8 @@ class RuleTracker:
         self.last_ts = None
         self.open = {}
         # None significa que la condición anterior no se observó
-        self.previous = {"ocupacion": None, "espera": None, "discrepancia": None}
+        self.previous = {"ocupacion": None, "espera": None, "discrepancia": None,
+                         "cobertura": None}
         self.previous_sequence = None
         self.confirm_armed = False
         self.last_transfer_s = None
@@ -127,6 +128,10 @@ class RuleTracker:
                                 ("discrepancia", discrepancy)):
             self._condition(rows, kind, condition, timestamp, current, mode or "sin_dato")
         transfer_status = self._transfer(rows, timestamp, read, mode)
+        self._coverage(rows, timestamp, mode, (
+            previous, current, following, ready, read(rule.station, "Sequence1"),
+            read(rule.confirm_name, rule.confirm_field),
+        ))
         self.last_ts = timestamp
 
         open_wait = self.open.get("espera")
@@ -144,6 +149,12 @@ class RuleTracker:
             "max_gap_s": max_gap_s,
         }
         return rows, snapshot
+
+    def _coverage(self, rows, timestamp, mode, values):
+        """Tramos en los que la regla pudo evaluarse: sin ellos no hay verde en el histórico."""
+        complete = not mode and None not in values
+        self._condition(rows, "cobertura", True if complete else None, timestamp, "leida",
+                        mode or "sin_dato")
 
     def _zone_mode(self, read):
         """None si la zona está en el modo exigido; si no, el motivo de exclusión."""
@@ -266,7 +277,7 @@ class DwellTracker(RuleTracker):
 
     def __init__(self, plc_name, rule):
         super().__init__(plc_name, rule)
-        self.previous = {"permanencia": None}
+        self.previous = {"permanencia": None, "cobertura": None}
 
     def update(self, timestamp, read, max_gap_s):
         rule = self.rule
@@ -285,6 +296,7 @@ class DwellTracker(RuleTracker):
             elif all(value is not None for value in present):
                 occupied = False
         self._condition(rows, "permanencia", occupied, timestamp, "ocupada", mode or "sin_dato")
+        self._coverage(rows, timestamp, mode, (occupied,))
         self.last_ts = timestamp
 
         episode = self.open.get("permanencia")

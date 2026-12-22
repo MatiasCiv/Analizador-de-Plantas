@@ -704,7 +704,7 @@ class TransferRuleTests(unittest.TestCase):
             values = {"PalletPresent": pallet, "DataPresent": data, "AutoRun": run}
             found, snapshot = tracker.update(
                 datetime(2026, 1, 1) + timedelta(seconds=second), lambda s, f: values[f], 2.0)
-            rows.update({row["start_ts"]: row for row in found})
+            rows.update({row["start_ts"]: row for row in found if row["kind"] == "permanencia"})
             live.append(snapshot["status"])
         self.assertEqual(
             [(row["duration_s"], row["status"], row["close_reason"]) for row in rows.values()],
@@ -772,6 +772,21 @@ class TransferRuleTests(unittest.TestCase):
             plc = create_plcs_from_config(str(path))[0]
         summary = check(build(plc, "demo"), plc)
         self.assertIn("1 reglas de espera y descarga y 1 de permanencia", summary)
+
+    def test_unreadable_presence_signal_is_never_painted_green(self):
+        rule = DwellRule("perm_nr", station="nr", zone="zone",
+                         presence_fields=("EntryPresent",), zone_fields=("AutoOn",))
+        for presence, expected in ((None, "#a0a0a0"), (False, "#2ecc71")):
+            tracker = rule.tracker("p")
+            episodes_seen = {}
+            values = {"EntryPresent": presence, "AutoOn": True}
+            for second in range(3):
+                found, _ = tracker.update(
+                    datetime(2026, 1, 1) + timedelta(seconds=second), lambda s, f: values[f], 2.0)
+                episodes_seen.update({(row["kind"], row["start_ts"]): row for row in found})
+            read_ok = any(kind == "cobertura" for kind, _ in episodes_seen)
+            color, _ = dwell_history_style([], read_ok, "conjunto", 5.0, 3.0)
+            self.assertEqual(color.name(), expected, presence)
 
     def test_invalid_rule_is_rejected(self):
         with open(PLANT_CONFIG, encoding="utf-8") as file:

@@ -198,6 +198,10 @@ CONFIGURACIÓN POR PLANTA Y PILOTO DE REGLAS (FUENLABRADA):
   escrituras de `SEQ1` o vecinos sin `STATE`), además de equipos que no son
   STOP. Las reglas nuevas no se han validado en planta.
 - En una planta con reglas, el mapa no colorea las estaciones sin regla.
+- En el histórico, una estación con regla solo sale verde si en el periodo se
+  leyeron todas las señales de su regla en automático (episodios `cobertura`).
+  Si alguna falla, sale gris; los datos capturados antes de este cambio no
+  tienen `cobertura` y sus estaciones sin episodios medibles salen grises.
 - **Estaciones fusionadas** (celda del PFD con varios tags, p. ej. cinta +
   `CT` elevador): un solo rectángulo con el peor color de las que tengan
   regla: rojo/amarillo por severidad, después sin dato, fuera de automático,

@@ -77,7 +77,7 @@ def dwell_history_style(episodes, has_data, mode, base_time_s, red_factor):
                 f"permanencia: {len(times)} estancias, media {mean:.1f}s, máx. {max(times):.1f}s")
     if has_data:
         return DEFAULT_GREEN, "sin paletas"
-    return NO_DATA_GREY, "sin estancias registradas"
+    return NO_DATA_GREY, "sin dato: la señal de paleta no se ha leído en el periodo"
 
 
 def live_style(snapshot, mode, base_time_s):
@@ -151,10 +151,10 @@ def history_style(episodes, has_data, mode, base_time_s, red_factor):
 
     if severities:
         color = severity_color(max(severities))
-    elif not (has_data or episodes) or (mode == "transferencia" and incomplete):
+    elif not has_data or (mode == "transferencia" and incomplete):
         color = NO_DATA_GREY
-        if not (has_data or episodes):
-            parts = ["sin dato"]
+        if not has_data:
+            parts = ["sin dato: no se han leído todas las señales de la regla"]
     else:
         color = DEFAULT_GREEN
     return color, " | ".join(parts)
@@ -261,8 +261,9 @@ class HeatmapReader(QObject):
                     episode_rows = conn.execute("""
                         SELECT plc, station, kind, duration_s, status, close_reason
                         FROM heatmap_episodes
-                        WHERE start_ts >= ? AND start_ts <= ?
-                    """, (self.start, self.end))
+                        WHERE start_ts <= ?
+                          AND (start_ts >= ? OR (kind = 'cobertura' AND end_ts >= ?))
+                    """, (self.end, self.start, self.start))
                     for plc, station, kind, duration, status, reason in episode_rows:
                         entry = totals.setdefault(
                             station, {"valid": 0.0, "occupied": 0.0, "tx_seconds": 0.0, "tx_count": 0}
@@ -560,10 +561,10 @@ class HeatmapWindow(QMainWindow):
             if rule:
                 episodes = (data or {}).get("episodes", [])
                 style = dwell_history_style if isinstance(rule, DwellRule) else history_style
-                color, text = style(
-                    episodes, bool(data and data["valid"] > 0), mode, base_time_s, rule.red_factor,
-                )
-                calculated += bool(data)
+                # Solo cuentan las lecturas de las señales de la propia regla
+                read_ok = any(episode[0] == "cobertura" for episode in episodes)
+                color, text = style(episodes, read_ok, mode, base_time_s, rule.red_factor)
+                calculated += read_ok
                 marker.setBrush(QBrush(color))
                 marker.setToolTip(f"{name} | {text} | base: {base_time_s:.1f}s")
                 continue
