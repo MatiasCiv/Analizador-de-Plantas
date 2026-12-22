@@ -1,0 +1,129 @@
+/* =========================================
+   ESTILO GENERAL
+   ========================================= */
+QWidget {
+    background-color: #F0F2F5;
+    color: #222222;
+    font-size: 11pt;
+}
+
+
+/* =========================================
+   BOTONES
+   ========================================= */
+QPushButton {
+    background-color: #E0E0E0;
+    border: 1px solid #C0C0C0;
+    border-radius: 6px;
+    padding: 4px 10px;
+}
+
+QPushButton:hover {
+    background-color: #D5D5D5;
+}
+
+QPushButton:pressed {
+    background-color: #C8C8C8;
+}
+
+
+/* =========================================
+   SLIDERS
+   ========================================= */
+QSlider::groove:horizontal {
+    height: 6px;
+    background: #D0D0D0;
+    border-radius: 3px;
+}
+
+QSlider::handle:horizontal {
+    background: #5DADE2;
+    width: 14px;
+    margin: -5px 0;
+    border-radius: 7px;
+}
+
+
+/* =========================================
+   CHECKBOXES
+   ========================================= */
+QCheckBox {
+    spacing: 8px;
+    font-size: 11pt;
+    color: #222222;
+}
+
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    border: 2px solid #888888;
+    background-color: #FFFFFF;
+}
+
+QCheckBox::indicator:unchecked {
+    background-color: #FFFFFF;
+    border: 2px solid #999999;
+}
+
+QCheckBox::indicator:checked {
+    background-color: #2ECC71;
+    border: 2px solid #27AE60;
+}
+
+QCheckBox::indicator:checked:hover {
+    background-color: #58D68D;
+}
+
+
+/* =========================================
+   TARJETAS DE PLC (bloques de variables)
+   ========================================= */
+QWidget#PlcCard {
+    background-color: #FFFFFF;
+    border: 1px solid #D0D0D0;
+    border-radius: 8px;
+    padding: 8px;
+}
+
+
+/* =========================================
+   TÍTULO DE PLC
+   ========================================= */
+QLabel#PlcTitle {
+    background-color: #EDF0F3;
+    border-radius: 6px;
+    padding: 6px;
+    font-weight: bold;
+    text-align: center;
+}
+
+
+/* =========================================
+   VALORES BOOL (ON / OFF)
+   ========================================= */
+QLabel#BoolOn {
+    background-color: #2ECC71;
+    color: white;
+    font-weight: bold;
+    border-radius: 4px;
+    padding: 4px;
+}
+
+QLabel#BoolOff {
+    background-color: #E74C3C;
+    color: white;
+    font-weight: bold;
+    border-radius: 4px;
+    padding: 4px;
+}
+
+
+/* =========================================
+   LOG
+   ========================================= */
+QTextEdit {
+    background-color: #FFFFFF;
+    border: 1px solid #CFCFCF;
+    border-radius: 6px;
+}

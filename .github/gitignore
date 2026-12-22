@@ -1,0 +1,19 @@
+# Entornos virtuales y caché de Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Extracciones XML temporales y archivos L5X pesados
+tmp_l5x/
+*_LOGICA.xml
+
+# Bases de datos SQLite y archivos temporales WAL/SHM
+*.db
+*.db-wal
+*.db-shm
+data/
+informes/
+
+# Configuración de IDE
+.vscode/

@@ -1,0 +1,803 @@
+import json
+import os
+import sqlite3
+import tempfile
+import time
+import unittest
+from dataclasses import replace
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtGui import QBrush
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QDateTime, Qt
+
+import UI
+from db_worker import DBWorker
+from heatmap import Sample, STATIONS, bucket_contributions
+from heatmap_ui import (
+    NO_DATA_GREY, HeatmapWindow, dwell_history_style, history_style, live_style, severity_color,
+)
+from plc_definition import FieldDefinition, PLCDefinition, StationDefinition
+from plc_factory import PLCConfigError, create_plcs_from_config
+from plc_worker import PLCWorker
+from transfer_rules import DwellRule, RuleTracker, TransferRule
+
+
+def plc_result(tag, value, error=None):
+    return SimpleNamespace(tag=tag, value=value, error=error)
+
+
+class CaptureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_partial_read_clears_failed_values_and_keeps_array_path(self):
+        station = StationDefinition(
+            "station", "STATION", "TIME",
+            {
+                "Sequence1": FieldDefinition("Sequence1", "Equipment[0].SEQ1", "DINT"),
+                "State": FieldDefinition("State", "Equipment[0].STATE", "DINT"),
+            },
+        )
+        plc = PLCDefinition("test", "127.0.0.1", 0, 1000, 100, [station])
+        responses = [
+            [
+                plc_result("Equipment[0].SEQ1", 500),
+                plc_result("Equipment[0].STATE", 1),
+            ],
+            [
+                plc_result("Equipment[0].SEQ1", 800),
+                plc_result("Equipment[0].STATE", None, "failed"),
+            ],
+            [
+                plc_result("Equipment[0].SEQ1", None, "failed"),
+                plc_result("Equipment[0].STATE", None, "failed"),
+            ],
+        ]
+
+        class FakePLC:
+            def read(self, *tags):
+                self.last_tags = list(tags)
+                result = responses.pop(0)
+                if not responses:
+                    worker.stop()
+                return result
+
+            def close(self):
+                pass
+
+        fake = FakePLC()
+        worker = PLCWorker(plc)
+        worker._create_plc = lambda: fake
+        samples, errors, statuses = [], [], []
+        worker.data_read.connect(lambda name, values, latency, timestamp: samples.append(values))
+        worker.error.connect(lambda name, message: errors.append(message))
+        worker.status_changed.connect(statuses.append)
+
+        worker.run()
+
+        self.assertEqual(fake.last_tags, ["Equipment[0].SEQ1", "Equipment[0].STATE"])
+        self.assertEqual(samples[0]["Equipment[0].STATE"], 1)
+        self.assertEqual(samples[1], {"Equipment[0].SEQ1": 800, "Equipment[0].STATE": None})
+        self.assertEqual(samples[2], {"Equipment[0].SEQ1": None, "Equipment[0].STATE": None})
+        self.assertEqual(len(errors), 2)
+        self.assertEqual(statuses, [True, False])
+
+    def test_slow_group_has_own_interval_and_reads_never_overlap(self):
+        fast = StationDefinition("fast", "STATION", "TIME", {
+            "Sequence1": FieldDefinition("Sequence1", "fast.SEQ1", "DINT")
+        })
+        slow = StationDefinition("slow", "STATION", "TIME", {
+            "AutoOn": FieldDefinition("AutoOn", "slow.AUTO_ON", "BOOL")
+        }, poll_group="slow")
+        plc = PLCDefinition("test", "127.0.0.1", 0, 1000, 30, [fast, slow],
+                            slow_refresh_ms=150)
+        worker = PLCWorker(plc)
+        calls = []
+
+        class FakePLC:
+            def read(self, *tags):
+                calls.append((time.monotonic(), list(tags)))
+                time.sleep(0.02)
+                if calls[-1][0] - calls[0][0] >= 0.40:
+                    worker.stop()
+                results = [plc_result(tag, 1) for tag in tags]
+                return results[0] if len(results) == 1 else results
+
+            def close(self):
+                pass
+
+        worker._create_plc = FakePLC
+        worker.run()
+        self.assertEqual(set(calls[0][1]), {"fast.SEQ1", "slow.AUTO_ON"})
+        fast_times = [at for at, tags in calls if "fast.SEQ1" in tags]
+        slow_times = [at for at, tags in calls if "slow.AUTO_ON" in tags]
+        self.assertGreaterEqual(len(fast_times), 5)
+        self.assertGreaterEqual(len(slow_times), 2)
+        self.assertTrue(all(b - a >= 0.14 for a, b in zip(slow_times, slow_times[1:])))
+        self.assertTrue(all(b[0] - a[0] >= 0.019 for a, b in zip(calls, calls[1:])))
+
+    def test_existing_database_is_extended_without_losing_rows(self):
+        columns = (
+            "timestamp TEXT, plc TEXT, station TEXT, entity TEXT, pallet_no TEXT, "
+            "manual_class INTEGER, ai_class INTEGER, type_pallet INTEGER, "
+            "sequence1 INTEGER, sequence2 INTEGER, vdf_speed INTEGER, vdf_status INTEGER, "
+            "state INTEGER, aceltime1 INTEGER, deceltime1 INTEGER, currentlimit INTEGER, "
+            "outputcurrent INTEGER, freqcommand INTEGER, brake_enabled INTEGER, "
+            "loading INTEGER, loaded INTEGER, unloading INTEGER, unloaded INTEGER, "
+            "ready_to_load INTEGER, ready_to_unload INTEGER, tim0 INTEGER, tim1 INTEGER, "
+            "tim2 INTEGER, tim3 INTEGER, tim4 INTEGER"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "test.db")
+            conn = sqlite3.connect(path)
+            conn.execute(f"CREATE TABLE events ({columns})")
+            conn.execute("INSERT INTO events (timestamp, plc, station, entity) VALUES ('old', 'p', 's', 'STATION')")
+            conn.commit()
+            conn.close()
+            worker = DBWorker(path)
+            worker.init_db()
+            self.assertTrue(worker.insert_many([{
+                "timestamp": "new", "plc": "p", "station": "zone", "entity": "STATION",
+                "auto_on": True, "auto_run": False, "zone_ok": None,
+            }]))
+            rows = worker.conn.execute(
+                "SELECT timestamp, auto_on, auto_run, zone_ok FROM events ORDER BY rowid"
+            ).fetchall()
+            self.assertEqual(rows, [("old", None, None, None), ("new", 1, 0, None)])
+            worker.close()
+
+    def test_ui_modes_and_unknown_value_are_persisted(self):
+        station = StationDefinition(
+            "station", "STATION", "TIME",
+            {"Sequence1": FieldDefinition("Sequence1", "Equipment[0].SEQ1", "DINT")},
+            zone="zone",
+        )
+        plc = PLCDefinition("test", "127.0.0.1", 0, 1000, 2000, [station], ["RB1"])
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "test.db")
+            window = UI.MainWindow([plc], db_path=path, test_mode=True)
+            deadline = time.monotonic() + 5
+            while not window.db_worker.ready and time.monotonic() < deadline:
+                self.app.processEvents()
+                time.sleep(0.01)
+            try:
+                self.assertTrue(window.db_worker.ready)
+                self.assertEqual(window.db_path, path)
+                self.assertIn("PRUEBAS", window.windowTitle())
+                tag = "Equipment[0].SEQ1"
+                window.on_data_read("test", {tag: 500}, 1.0)
+                window.on_data_read("test", {tag: 500}, 1.0)
+                window.on_data_read("test", {tag: None}, 1.0)
+                window.chk_use_last_value.setChecked(False)
+                window.on_data_read("test", {tag: None}, 1.0)
+                self.assertEqual(
+                    window.db_worker.conn.execute("SELECT sequence1 FROM events ORDER BY rowid").fetchall(),
+                    [(500,), (None,), (None,)],
+                )
+                self.assertEqual(window.visual_widgets[("test", tag)]["label"].text(), "Sin dato")
+                with patch.object(window.db_worker, "insert_many", return_value=False):
+                    window.on_data_read("test", {tag: 800}, 1.0)
+                self.assertEqual(window.fifo.size(), 1)
+                window.flush_fifo()
+                self.assertEqual(window.fifo.size(), 0)
+                self.assertEqual(
+                    window.db_worker.conn.execute("SELECT sequence1 FROM events ORDER BY rowid DESC LIMIT 1").fetchone(),
+                    (800,),
+                )
+                window.db_path = path
+                window.open_query_window()
+                window.query_window.run_query()
+                self.assertEqual(window.query_window.table.rowCount(), 4)
+                self.assertEqual(window.query_window.table.columnCount(), 10)
+            finally:
+                if window.query_window is not None:
+                    window.query_window.close()
+                window.close()
+                self.app.processEvents()
+
+    def test_fuenlabrada_config_contains_only_requested_values(self):
+        plcs = create_plcs_from_config(os.path.join("config", "plc_config.json"))
+        self.assertEqual([plc.name for plc in plcs], ["PLC_FUENLABRADA"])
+        self.assertEqual(len(plcs[0].unavailable_stations), 6)
+        self.assertEqual(plcs[0].refresh_ms, 300)
+        self.assertEqual(plcs[0].slow_refresh_ms, 3000)
+        self.assertEqual(sum(tag.poll_group == "fast" for tag in plcs[0].tags), 34)
+        self.assertEqual(sum(tag.poll_group == "slow" for tag in plcs[0].tags), 55)
+        self.assertNotIn("L1_RL0_RB1.SEQ1", [tag.name for tag in plcs[0].tags])
+        for station in plcs[0].stations:
+            self.assertTrue(set(station.fields) <= {
+                "Sequence1", "AutoOn", "AutoRun", "ManualOn", "ZoneOK", "FaultActive"
+            })
+            if "Sequence1" in station.fields:
+                self.assertIsNotNone(station.zone)
+                self.assertEqual(station.poll_group, "fast")
+            else:
+                self.assertEqual(station.poll_group, "slow")
+
+    def test_test_profile_uses_separate_address_and_preserves_production(self):
+        config_path = os.path.join("config", "plc_config.json")
+        production = create_plcs_from_config(config_path)
+        test = UI.load_test_plcs(config_path, os.path.join("config", "plc_test.json"))
+        self.assertEqual(len(test), 1)
+        self.assertEqual(test[0].ip, "192.168.1.200")
+        self.assertNotEqual(production[0].ip, test[0].ip)
+        self.assertEqual([tag.name for tag in production[0].tags],
+                         [tag.name for tag in test[0].tags])
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "test.json")
+            with open(path, "w", encoding="utf-8") as file:
+                json.dump({"plc_name": production[0].name, "ip": production[0].ip}, file)
+            with self.assertRaisesRegex(ValueError, "coincide"):
+                UI.load_test_plcs(config_path, path)
+
+    def test_partial_group_only_records_stations_actually_read(self):
+        fast = StationDefinition("fast", "STATION", "TIME", {
+            "Sequence1": FieldDefinition("Sequence1", "fast.SEQ1", "DINT")
+        })
+        slow = StationDefinition("slow", "STATION", "TIME", {
+            "AutoOn": FieldDefinition("AutoOn", "slow.AUTO_ON", "BOOL")
+        }, poll_group="slow")
+        plc = PLCDefinition("test", "127.0.0.1", 0, 1000, 300, [fast, slow])
+        with tempfile.TemporaryDirectory() as directory:
+            window = UI.MainWindow([plc], db_path=os.path.join(directory, "test.db"), test_mode=True)
+            deadline = time.monotonic() + 5
+            while not window.db_worker.ready and time.monotonic() < deadline:
+                self.app.processEvents()
+                time.sleep(0.01)
+            try:
+                self.assertTrue(window.db_worker.ready)
+                window.chk_use_last_value.setChecked(False)
+                window.on_data_read("test", {"fast.SEQ1": 500}, 1, "2026-01-01 10:00:00.000")
+                window.on_data_read("test", {"slow.AUTO_ON": True}, 1, "2026-01-01 10:00:01.000")
+                window.on_data_read("test", {"fast.SEQ1": 700}, 1, "2026-01-01 10:00:02.000")
+                rows = window.db_worker.conn.execute(
+                    "SELECT station, timestamp, sequence1, auto_on FROM events ORDER BY rowid"
+                ).fetchall()
+                self.assertEqual(rows, [
+                    ("fast", "2026-01-01 10:00:00.000", 500, None),
+                    ("slow", "2026-01-01 10:00:01.000", None, 1),
+                    ("fast", "2026-01-01 10:00:02.000", 700, None),
+                ])
+            finally:
+                window.close()
+                self.app.processEvents()
+
+    def test_zone_auto_is_read_with_each_fast_sequence_cycle(self):
+        fast = StationDefinition("fast", "STATION", "TIME", {
+            "Sequence1": FieldDefinition("Sequence1", "fast.SEQ1", "DINT")
+        }, zone="zone")
+        zone = StationDefinition("zone", "STATION", "TIME", {
+            "AutoOn": FieldDefinition("AutoOn", "zone.AUTO_ON", "BOOL"),
+            "AutoRun": FieldDefinition("AutoRun", "zone.AUTO_RUN", "BOOL"),
+            "ZoneOK": FieldDefinition("ZoneOK", "zone.ZONE_OK", "BOOL"),
+        }, poll_group="slow")
+        plc = PLCDefinition("test", "127.0.0.1", 0, 1000, 1, [fast, zone],
+                            slow_refresh_ms=1000)
+        worker = PLCWorker(plc)
+        calls = []
+
+        class FakePLC:
+            def read(self, *tags):
+                calls.append(list(tags))
+                if len(calls) == 2:
+                    worker.stop()
+                return [plc_result(tag, 1) for tag in tags]
+
+            def close(self):
+                pass
+
+        worker._create_plc = FakePLC
+        worker.run()
+        self.assertEqual(set(calls[0]), {"fast.SEQ1", "zone.AUTO_ON", "zone.AUTO_RUN", "zone.ZONE_OK"})
+        self.assertEqual(set(calls[1]), {"fast.SEQ1", "zone.AUTO_ON", "zone.AUTO_RUN"})
+        self.assertEqual(len(calls[0]), len(set(calls[0])))
+
+    def test_required_zone_ok_is_read_with_fast_station(self):
+        fast = StationDefinition("L1_KL2_CC1S1", "STATION", "TIME", {
+            "Sequence1": FieldDefinition("Sequence1", "stop.SEQ1", "DINT")
+        }, zone="zone")
+        zone = StationDefinition("zone", "STATION", "TIME", {
+            "AutoOn": FieldDefinition("AutoOn", "zone.AUTO_ON", "BOOL"),
+            "AutoRun": FieldDefinition("AutoRun", "zone.AUTO_RUN", "BOOL"),
+            "ZoneOK": FieldDefinition("ZoneOK", "zone.ZONE_OK", "BOOL"),
+        }, poll_group="slow")
+        plc = PLCDefinition("PLC_FUENLABRADA", "127.0.0.1", 0, 1000, 300, [fast, zone])
+        worker = PLCWorker(plc)
+        self.assertIn("zone.ZONE_OK", worker._groups["fast"])
+        self.assertNotIn("zone.ZONE_OK", worker._groups.get("slow", []))
+
+    def test_station_event_and_summaries_use_same_cycle_auto(self):
+        station = StationDefinition("L1_KL2_CC2", "STATION", "TIME", {
+            "Sequence1": FieldDefinition("Sequence1", "cc2.SEQ1", "DINT")
+        }, zone="zone")
+        zone = StationDefinition("zone", "STATION", "TIME", {
+            "AutoOn": FieldDefinition("AutoOn", "zone.AUTO_ON", "BOOL"),
+            "AutoRun": FieldDefinition("AutoRun", "zone.AUTO_RUN", "BOOL"),
+        }, poll_group="slow")
+        plc = PLCDefinition("PLC_FUENLABRADA", "127.0.0.1", 0, 1000, 300, [station, zone])
+        with tempfile.TemporaryDirectory() as directory:
+            window = UI.MainWindow([plc], db_path=os.path.join(directory, "test.db"), test_mode=True)
+            deadline = time.monotonic() + 5
+            while not window.db_worker.ready and time.monotonic() < deadline:
+                self.app.processEvents()
+                time.sleep(0.01)
+            try:
+                self.assertTrue(window.db_worker.ready)
+                values = {"cc2.SEQ1": 700, "zone.AUTO_ON": True, "zone.AUTO_RUN": True}
+                window.on_data_read(plc.name, values, 10, "2026-01-01 10:00:00.000")
+                window.on_data_read(plc.name, values, 10, "2026-01-01 10:00:00.300")
+                values["zone.AUTO_RUN"] = None
+                window.on_data_read(plc.name, values, 10, "2026-01-01 10:00:00.600")
+                events = window.db_worker.conn.execute(
+                    "SELECT sequence1, auto_on, auto_run FROM events "
+                    "WHERE station = 'L1_KL2_CC2' ORDER BY rowid"
+                ).fetchall()
+                buckets = window.db_worker.conn.execute(
+                    "SELECT valid_seconds, waiting_seconds FROM heatmap_buckets"
+                ).fetchall()
+                self.assertEqual(events, [(700, 1, 1), (700, 1, None)])
+                self.assertIsNone(window.db_worker.conn.execute(
+                    "SELECT name FROM sqlite_master WHERE name = 'heatmap_episodes'"
+                ).fetchone())
+                self.assertEqual(len(buckets), 1)
+                self.assertAlmostEqual(buckets[0][0], 0.3)
+                self.assertAlmostEqual(buckets[0][1], 0.3)
+            finally:
+                window.close()
+                self.app.processEvents()
+
+    def test_heatmap_splits_buckets_and_excludes_unknown_modes_and_gaps(self):
+        rule = STATIONS["L1_KL2_CC1S1"]
+        def sample(timestamp, seq=700, on=1, run=0, ok=1):
+            return Sample(datetime.fromisoformat(timestamp), seq, on, run, ok, 2000)
+
+        before = sample("2026-01-01 10:00:09.500")
+        after = sample("2026-01-01 10:00:10.500")
+        pieces = bucket_contributions(before, after, rule)
+        self.assertEqual([(x[0].second, x[1], x[2]) for x in pieces],
+                         [(0, 0.5, 0.5), (10, 0.5, 0.5)])
+        self.assertEqual(bucket_contributions(after, sample("2026-01-01 10:00:11.500", ok=None), rule), [])
+        self.assertEqual(bucket_contributions(after, sample("2026-01-01 10:00:11.500", on=0), rule), [])
+        self.assertEqual(bucket_contributions(after, sample("2026-01-01 10:00:13.500"), rule), [])
+        self.assertEqual(bucket_contributions(after, sample("2026-01-01 10:00:11.500", seq=None), rule), [])
+
+    def test_wait_is_measured_without_subtracting_transfer_reference(self):
+        first = Sample(datetime.fromisoformat("2026-01-01 10:00:00"), 700, 1, 1, 1, 2000)
+        second = Sample(datetime.fromisoformat("2026-01-01 10:00:01"), 200, 1, 1, 1, 2000)
+        self.assertEqual(bucket_contributions(first, second, STATIONS["L1_KL2_CC2"])[0][1:],
+                         (1.0, 1.0))
+
+    def test_clock_reversal_does_not_count_the_same_time_twice(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db = DBWorker(os.path.join(directory, "test.db"))
+            db.init_db()
+            try:
+                for second in ("01.000", "02.000", "01.500", "01.900", "02.100", "02.400"):
+                    self.assertTrue(db.insert_many([{
+                        "timestamp": f"2026-01-01 10:00:{second}", "plc": "PLC_FUENLABRADA",
+                        "station": "L1_KL2_CC2", "sequence1": 700, "auto_run": 1,
+                        "_heatmap_sample": True, "_max_gap_ms": 2000, "_save_event": False,
+                    }]))
+                valid, waiting = db.conn.execute(
+                    "SELECT valid_seconds, waiting_seconds FROM heatmap_buckets"
+                ).fetchone()
+                self.assertAlmostEqual(valid, 1.3)
+                self.assertAlmostEqual(waiting, 1.3)
+            finally:
+                db.close()
+
+    def test_failed_bucket_transaction_can_be_retried_without_losing_interval(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db = DBWorker(os.path.join(directory, "test.db"))
+            db.init_db()
+            try:
+                record = {
+                    "timestamp": "2026-01-01 10:00:00.000", "plc": "PLC_FUENLABRADA",
+                    "station": "L1_KL2_CC2", "sequence1": 700, "auto_run": 1,
+                    "_heatmap_sample": True, "_max_gap_ms": 2000, "_save_event": False,
+                }
+                self.assertTrue(db.insert_many([record]))
+                record = dict(record, timestamp="2026-01-01 10:00:01.000")
+                db.conn.execute("""
+                    CREATE TRIGGER fail_bucket BEFORE INSERT ON heatmap_buckets
+                    BEGIN SELECT RAISE(FAIL, 'test failure'); END
+                """)
+                self.assertFalse(db.insert_many([record]))
+                db.conn.execute("DROP TRIGGER fail_bucket")
+                self.assertTrue(db.insert_many([record]))
+                self.assertEqual(db.conn.execute(
+                    "SELECT valid_seconds, waiting_seconds FROM heatmap_buckets"
+                ).fetchone(), (1.0, 1.0))
+            finally:
+                db.close()
+
+    def test_many_samples_are_summarized_into_fixed_buckets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db = DBWorker(os.path.join(directory, "test.db"))
+            db.init_db()
+            try:
+                from datetime import timedelta
+                start = datetime.fromisoformat("2026-01-01 10:00:00")
+                records = [{
+                    "timestamp": (start + timedelta(milliseconds=300 * i)).isoformat(" "),
+                    "plc": "PLC_FUENLABRADA", "station": "L1_KL2_CC2",
+                    "sequence1": 700 if i < 50 else 200, "auto_run": 1,
+                    "_heatmap_sample": True, "_max_gap_ms": 1000, "_save_event": False,
+                } for i in range(101)]
+                self.assertTrue(db.insert_many(records))
+                count, valid, waiting = db.conn.execute(
+                    "SELECT COUNT(*), SUM(valid_seconds), SUM(waiting_seconds) FROM heatmap_buckets"
+                ).fetchone()
+                self.assertEqual(count, 3)
+                self.assertAlmostEqual(valid, 30)
+                self.assertAlmostEqual(waiting, 15)
+            finally:
+                db.close()
+
+    def test_heatmap_window_uses_full_buckets_without_duplicates_or_legacy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "test.db")
+            db = DBWorker(path)
+            db.init_db()
+            db.conn.executemany(
+                "INSERT INTO heatmap_samples VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [(f"2026-01-01 10:00:{second:02d}.000", "PLC_FUENLABRADA",
+                  "L1_KL2_CC2", 700, 1, 1, 2000)
+                 for second in (0, 1, 2, 10, 11)],
+            )
+            db.conn.executemany(
+                "INSERT INTO heatmap_buckets VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [
+                    ("older", "2026-01-01 09:00:00", "PLC_FUENLABRADA", "L1_KL2_CC2",
+                     "2026-01-01 10:00:10.000", 10, 9),
+                    ("newer", "2026-01-01 09:01:00", "PLC_FUENLABRADA", "L1_KL2_CC2",
+                     "2026-01-01 10:00:10.000", 10, 4),
+                    ("newer", "2026-01-01 09:01:00", "PLC_FUENLABRADA", "L1_SI_SC1",
+                     "2026-01-01 10:00:20.000", 10, 1),
+                    ("newer", "2026-01-01 09:01:00", "PLC_FUENLABRADA", "L1_KL2_CC3",
+                     "2026-01-01 10:00:50.000", 10, 10),
+                ],
+            )
+            db.conn.commit()
+            window = HeatmapWindow(path)
+            try:
+                window.start.setDateTime(QDateTime.fromString("2026-01-01 10:00:00", "yyyy-MM-dd HH:mm:ss"))
+                window.end.setDateTime(QDateTime.fromString("2026-01-01 10:00:55", "yyyy-MM-dd HH:mm:ss"))
+                window.refresh()
+                deadline = time.monotonic() + 5
+                while window.thread is not None and time.monotonic() < deadline:
+                    self.app.processEvents()
+                    time.sleep(0.01)
+                self.assertIsNone(window.thread)
+                self.assertIn("2 de 30", window.status.text())
+                self.assertIn("40.0 %", window.markers["L1_KL2_CC2"].toolTip())
+                self.assertIn("10.0 s válidos", window.markers["L1_KL2_CC2"].toolTip())
+                self.assertEqual(window.markers["L1_KL2_CC2"].brush().color().name(), "#e74c3c")
+                self.assertEqual(window.markers["L1_SI_SC1"].brush().color().name(), "#f1c40f")
+                self.assertEqual(window.markers["L1_KL2_CC3"].brush().color().name(), "#a0a0a0")
+                self.assertFalse(window.markers["L1_SI_SC1"].isVisible())
+                window.layer.setCurrentIndex(1)
+                self.assertTrue(window.markers["L1_SI_SC1"].isVisible())
+                self.assertFalse(window.markers["L1_KL2_CC2"].isVisible())
+                window.end.setDateTime(QDateTime.fromString("2026-01-01 10:00:56", "yyyy-MM-dd HH:mm:ss"))
+                self.assertEqual(window.markers["L1_SI_SC1"].brush().color().name(), "#a0a0a0")
+                self.assertIn("Periodo modificado", window.status.text())
+            finally:
+                window.close()
+                db.close()
+                self.app.processEvents()
+
+    def test_all_mapped_stations_flow_from_read_to_map_offline(self):
+        from datetime import timedelta
+        plc = create_plcs_from_config(os.path.join("config", "plc_config.json"))[0]
+        tags = PLCWorker(plc)._groups["fast"]
+        with tempfile.TemporaryDirectory() as directory:
+            window = UI.MainWindow([plc], db_path=os.path.join(directory, "test.db"), test_mode=True)
+            deadline = time.monotonic() + 5
+            while not window.db_worker.ready and time.monotonic() < deadline:
+                self.app.processEvents()
+                time.sleep(0.01)
+            try:
+                self.assertTrue(window.db_worker.ready)
+                start = datetime.fromisoformat("2026-01-01 10:00:00")
+                for i in range(51):
+                    values = {
+                        tag: (700 if i < 17 else 200)
+                        if plc.entity_by_tag[tag]["field"] == "Sequence1" else 1
+                        for tag in tags
+                    }
+                    timestamp = (start + timedelta(milliseconds=300 * i)).isoformat(" ", timespec="milliseconds")
+                    window.on_data_read(plc.name, values, 1, timestamp)
+                window.open_heatmap()
+                heatmap = window.heatmap_window
+                heatmap.start.setDateTime(QDateTime.fromString("2026-01-01 10:00:00", "yyyy-MM-dd HH:mm:ss"))
+                heatmap.end.setDateTime(QDateTime.fromString("2026-01-01 10:00:15", "yyyy-MM-dd HH:mm:ss"))
+                heatmap.refresh()
+                deadline = time.monotonic() + 5
+                while heatmap.thread is not None and time.monotonic() < deadline:
+                    self.app.processEvents()
+                    time.sleep(0.01)
+                self.assertIsNone(heatmap.thread)
+                self.assertIn("30 de 30", heatmap.status.text())
+                for marker in heatmap.markers.values():
+                    self.assertEqual(marker.brush().color().name(), "#e74c3c")
+                    self.assertIn("51.0 %", marker.toolTip())
+            finally:
+                window.close()
+                self.app.processEvents()
+
+
+PLANT_CONFIG = os.path.join("plantas", "fuenlabrada", "plc_config.json")
+RULE = TransferRule("r", station="cur", previous="prev", next="next", zone="zone")
+
+
+def feed(tracker, second, max_gap_s=2.0, **changes):
+    values = {
+        "prev_state": 2, "state": 2, "seq": 700, "next_state": 0,
+        "ready": True, "loaded": False, "auto": True, "ok": True, **changes,
+    }
+    names = {
+        ("prev", "State"): "prev_state", ("cur", "State"): "state",
+        ("cur", "Sequence1"): "seq", ("next", "State"): "next_state",
+        ("next", "RedyToLoad"): "ready", ("next", "Loaded"): "loaded",
+        ("zone", "AutoOn"): "auto", ("zone", "ZoneOK"): "ok",
+    }
+    timestamp = datetime.fromisoformat("2026-01-01 10:00:00") + timedelta(seconds=second)
+    return tracker.update(timestamp, lambda s, f: values[names[(s, f)]], max_gap_s)
+
+
+def last_rows(results):
+    """Estado final de cada episodio, igual que el upsert de SQLite."""
+    return {(row["kind"], row["start_ts"]): row for rows, _ in results for row in rows}
+
+
+def episodes(results, kind):
+    return [row for (name, _), row in last_rows(results).items() if name == kind]
+
+
+class TransferRuleTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_wait_keeps_counting_across_states_1_2_3(self):
+        tracker = RuleTracker("p", RULE)
+        results = [feed(tracker, 0, prev_state=0)]
+        results += [feed(tracker, i, state=state) for i, state in enumerate((1, 2, 3, 3), 1)]
+        results.append(feed(tracker, 5, state=0))
+        (wait,) = episodes(results, "espera")
+        self.assertEqual((wait["duration_s"], wait["status"]), (4.0, "completo"))
+        self.assertEqual(json.loads(wait["state_seconds"]), {"1": 1.0, "2": 1.0, "3": 2.0})
+        self.assertEqual([x["duration_s"] for x in episodes(results, "discrepancia")], [1.0, 2.0])
+
+    def test_wait_requires_the_three_stations_and_ready_next(self):
+        for changes, status in (
+            ({"ready": False}, "vacia_no_disponible"),
+            ({"prev_state": 0}, "sin_condicion"),
+            ({"next_state": 2}, "sin_condicion"),
+            ({"ready": None}, "sin_dato"),
+            ({"state": 7}, "sin_dato"),
+            ({"auto": False}, "fuera_auto"),
+        ):
+            rows, live = feed(RuleTracker("p", RULE), 0, **changes)
+            self.assertEqual((live["status"], live["wait_s"]), (status, None), changes)
+            self.assertNotIn("espera", [row["kind"] for row in rows])
+
+    def test_unknown_start_and_interruptions_are_not_extrapolated(self):
+        for changes, second, reason in (
+            ({"state": None}, 2, "sin_dato"),
+            ({"ok": False}, 2, "fuera_auto"),
+            ({}, 9, "hueco"),
+        ):
+            tracker = RuleTracker("p", RULE)
+            results = [feed(tracker, 0), feed(tracker, 1), feed(tracker, second, **changes)]
+            wait = episodes(results, "espera")[0]
+            self.assertEqual(
+                (wait["duration_s"], wait["status"], wait["close_reason"], wait["start_known"]),
+                (1.0, "interrumpido", reason, 0),
+            )
+
+    def test_transfer_survives_retry_and_needs_new_loaded(self):
+        tracker = RuleTracker("p", RULE)
+        steps = ((700, False), (800, False), (801, False), (800, False), (800, True), (800, True))
+        results = [feed(tracker, i, seq=seq, loaded=loaded) for i, (seq, loaded) in enumerate(steps)]
+        (transfer,) = episodes(results, "transferencia")
+        self.assertEqual((transfer["duration_s"], transfer["status"]), (3.0, "completo"))
+        self.assertEqual(results[-1][1]["last_transfer_s"], 3.0)
+
+        tracker = RuleTracker("p", RULE)
+        steps = ((700, True), (800, True), (800, True), (900, True))
+        results = [feed(tracker, i, seq=seq, loaded=loaded) for i, (seq, loaded) in enumerate(steps)]
+        (transfer,) = episodes(results, "transferencia")
+        self.assertEqual((transfer["status"], transfer["close_reason"]),
+                         ("incompleto", "sin_confirmacion"))
+
+    def test_transfer_without_observed_start_or_with_lost_data_is_incomplete(self):
+        tracker = RuleTracker("p", RULE)
+        results = [feed(tracker, 0, seq=801), feed(tracker, 1, seq=800, loaded=True)]
+        self.assertEqual(episodes(results, "transferencia")[0]["close_reason"], "inicio_no_observado")
+        self.assertIsNone(results[-1][1]["last_transfer_s"])
+        tracker = RuleTracker("p", RULE)
+        results = [feed(tracker, 0), feed(tracker, 1, seq=800), feed(tracker, 2, seq=None)]
+        (transfer,) = episodes(results, "transferencia")
+        self.assertEqual((transfer["status"], transfer["duration_s"]), ("incompleto", 0.0))
+
+    def test_transfer_completes_by_sequence_when_confirmation_pulse_is_missed(self):
+        rule = replace(RULE, complete_on_exit=True)
+        for final, expected in (
+            ({"seq": 200, "next_state": 2}, ("completo", "por_secuencia")),
+            ({"seq": 300}, ("completo", "por_secuencia_sin_apoyo")),
+            ({"seq": 200, "loaded": True}, ("completo", None)),
+            ({"seq": 0}, ("incompleto", "reinicio")),
+            ({"seq": 200, "auto": False}, ("incompleto", "fuera_auto")),
+            ({"seq": None}, ("incompleto", "sin_dato")),
+        ):
+            tracker = RuleTracker("p", rule)
+            results = [feed(tracker, 0), feed(tracker, 1, seq=800), feed(tracker, 2, **final)]
+            (transfer,) = episodes(results, "transferencia")
+            self.assertEqual((transfer["status"], transfer["close_reason"]), expected, final)
+            self.assertEqual(results[-1][1]["last_transfer_inferred"],
+                             str(expected[1]).startswith("por_secuencia"), final)
+
+        tracker = RuleTracker("p", rule)
+        results = [feed(tracker, 0, seq=801), feed(tracker, 1, seq=200)]
+        self.assertEqual(episodes(results, "transferencia")[0]["close_reason"],
+                         "inicio_no_observado")
+
+        history = [("transferencia", 3.0, "completo", "por_secuencia"),
+                   ("transferencia", 5.0, "completo", None)]
+        self.assertIn("2 transferencias (1 por secuencia), media 4.0s",
+                      history_style(history, True, "transferencia", 5.0, 3.0)[1])
+
+    def test_colors_go_from_base_time_to_triple_and_never_green_without_data(self):
+        def color(**changes):
+            snapshot = {
+                "status": "espera", "wait_s": 3.0, "transfer_status": "sin_transferencia",
+                "transfer_s": None, "last_transfer_s": None, "red_factor": 3.0, "state": 2,
+                **changes,
+            }
+            return live_style(snapshot, "ocupacion", 3.0)[0].name()
+
+        self.assertEqual(color(), "#2ecc71")
+        self.assertEqual(color(wait_s=6.0), "#f1c40f")
+        self.assertEqual(color(wait_s=9.0), "#e74c3c")
+        self.assertEqual(color(status="sin_dato", wait_s=None), "#a0a0a0")
+        incomplete = [("transferencia", 1.0, "incompleto")]
+        self.assertEqual(
+            history_style(incomplete, True, "transferencia", 3.0, 3.0)[0].name(), "#a0a0a0")
+        self.assertEqual(history_style([], False, "ocupacion", 3.0, 3.0)[0].name(), "#a0a0a0")
+
+    def test_dwell_counts_either_presence_signal_only_in_zone_mode(self):
+        rule = DwellRule("perm_cur", station="cur", zone="zone",
+                         presence_fields=("PalletPresent", "DataPresent"), zone_fields=("AutoRun",))
+        tracker = rule.tracker("p")
+        rows, live = {}, []
+        for second, (pallet, data, run) in enumerate((
+            (False, False, True), (True, False, True), (False, True, True),
+            (False, False, True), (True, False, True), (True, False, False), (None, False, True),
+        )):
+            values = {"PalletPresent": pallet, "DataPresent": data, "AutoRun": run}
+            found, snapshot = tracker.update(
+                datetime(2026, 1, 1) + timedelta(seconds=second), lambda s, f: values[f], 2.0)
+            rows.update({row["start_ts"]: row for row in found})
+            live.append(snapshot["status"])
+        self.assertEqual(
+            [(row["duration_s"], row["status"], row["close_reason"]) for row in rows.values()],
+            [(2.0, "completo", None), (0.0, "interrumpido", "fuera_auto")])
+        self.assertEqual(live[-3:], ["ocupada", "fuera_auto", "sin_dato"])
+        self.assertEqual(
+            dwell_history_style([("permanencia", 9.0, "completo", None)], True, "conjunto", 3.0, 3.0)
+            [0].name(), "#e74c3c")
+
+    def test_invalid_rule_is_rejected(self):
+        with open(PLANT_CONFIG, encoding="utf-8") as file:
+            config = json.load(file)
+        config["plcs"][0]["transfer_rules"][0]["next"] = "L1_NO_EXISTE"
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "plc_config.json")
+            with open(path, "w", encoding="utf-8") as file:
+                json.dump(config, file)
+            with self.assertRaisesRegex(PLCConfigError, "L1_NO_EXISTE"):
+                create_plcs_from_config(path)
+
+    def test_rule_only_stations_read_just_what_the_rules_need(self):
+        plc = create_plcs_from_config(PLANT_CONFIG)[0]
+        stations = {station.name: station for station in plc.stations}
+        self.assertEqual(list(stations["L1_AI2_CC2S1"].fields), ["State"])
+        self.assertEqual(set(stations["L1_AI0_CC1S1"].fields), {"Sequence1", "State"})
+        self.assertEqual(set(stations["L1_AI0_CC1S2"].fields),
+                         {"Sequence1", "State", "RedyToLoad", "Loaded"})
+        self.assertEqual(stations["L1_CD_ZONE"].fields["AutoOn"].tag, "L1_CD_ZONE.AUTO_ON")
+        fast = set(PLCWorker(plc)._groups["fast"])
+        for rule in plc.transfer_rules:
+            for station, field in rule.inputs():
+                self.assertIn(stations[station].fields[field].tag, fast, rule.id)
+
+    def test_plant_config_flows_from_read_to_live_and_history_map(self):
+        plc = UI.load_test_plcs(PLANT_CONFIG, os.path.join("plantas", "fuenlabrada", "plc_test.json"))[0]
+        self.assertTrue(os.path.isfile(plc.pfd_path))
+        fast = PLCWorker(plc)._groups["fast"]
+        self.assertEqual(len(fast), len(set(fast)))
+        self.assertTrue({"L1_KL2_ZONE.AUTO_ON", "L1_KL2_ZONE.ZONE_OK"} <= set(fast))
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "test.db")
+            window = UI.MainWindow([plc], db_path=path, test_mode=True)
+            deadline = time.monotonic() + 5
+            while not window.db_worker.ready and time.monotonic() < deadline:
+                self.app.processEvents()
+                time.sleep(0.01)
+            try:
+                window.open_heatmap()
+                heatmap = window.heatmap_window
+                marker = heatmap.markers["L1_KL2_CC4S2"]
+                self.assertEqual(marker.brush().color().name(), "#a0a0a0")
+
+                def read(millisecond, **overrides):
+                    values = {tag: True for tag in fast}
+                    values.update({tag: 700 for tag in fast if tag.endswith(".SEQ1")})
+                    values.update({
+                        "L1_KL2_CC4S1.STATE": 2, "L1_KL2_CC4S2.STATE": 3,
+                        "L1_KL2_CC4S3.STATE": 0, "L1_KL2_CC4S3.LOADED": False,
+                    })
+                    values.update(overrides)
+                    timestamp = datetime(2026, 1, 1, 10) + timedelta(milliseconds=millisecond)
+                    window.on_data_read(plc.name, values, 10, timestamp.isoformat(" ", "milliseconds"))
+
+                for step in range(32):
+                    read(step * 500)
+                self.assertEqual(marker.brush().color().name(), "#e74c3c")
+                self.assertIn("en espera 15.5s", marker.toolTip())
+                self.assertIn("STATE=3", marker.toolTip())
+
+                read(16000, **{"L1_KL2_CC4S2.STATE": None})
+                self.assertEqual(marker.brush().color().name(), "#a0a0a0")
+                row = window.db_worker.conn.execute(
+                    "SELECT duration_s, status FROM heatmap_episodes WHERE kind = 'espera'"
+                ).fetchall()
+                self.assertEqual(row, [(15.5, "interrumpido")])
+
+                heatmap.start.setDateTime(QDateTime.fromString("2026-01-01 09:59:00", "yyyy-MM-dd HH:mm:ss"))
+                heatmap.end.setDateTime(QDateTime.fromString("2026-01-01 10:01:00", "yyyy-MM-dd HH:mm:ss"))
+                heatmap.refresh()
+                deadline = time.monotonic() + 5
+                while heatmap.thread is not None and time.monotonic() < deadline:
+                    self.app.processEvents()
+                    time.sleep(0.01)
+                self.assertFalse(heatmap.live_check.isChecked())
+                self.assertEqual(marker.brush().color().name(), "#e74c3c")
+                self.assertIn("1 esperas, media 15.5s", marker.toolTip())
+                repeated = heatmap.markers["L1_KL2_CC3"]
+                self.assertGreater(len(repeated.items), 1)
+
+                # Estaciones fusionadas: una sola celda con el peor color
+                motor, transfer = heatmap.markers["L1_KL2_CC2"], heatmap.markers["L1_KL2_CT1"]
+                (shared,) = set(motor.items) & set(transfer.items)
+                motor.setBrush(QBrush(severity_color(0.0)))
+                for color in (severity_color(1.0), NO_DATA_GREY):
+                    transfer.setBrush(QBrush(color))
+                    heatmap.paint_cells()
+                    self.assertEqual(shared.brush().color().name(), color.name())
+                self.assertIn("L1_KL2_CT1", shared.toolTip())
+                self.assertIn("L1_KL2_CC2", shared.toolTip())
+                unruled = heatmap.markers["L1_PS_S20"]
+                self.assertEqual(unruled.brush().style(), Qt.NoBrush)
+                self.assertIn("sin regla", unruled.toolTip())
+
+                heatmap.live_check.setChecked(True)
+                read(16500)
+                snapshot, _ = window.live_snapshots["L1_KL2_CC4S2"]
+                heatmap.update_live({"L1_KL2_CC4S2": (snapshot, time.monotonic() - 60)})
+                self.assertIn("sin dato", marker.toolTip())
+            finally:
+                window.close()
+                self.app.processEvents()
+
+
+if __name__ == "__main__":
+    unittest.main()

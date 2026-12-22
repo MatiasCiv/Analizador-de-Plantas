@@ -1,0 +1,21 @@
+# Entorno y temporales
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+tmp_l5x/
+*_LOGICA.xml
+.vscode/
+
+# Datos capturados (pueden ser grandes y son de cada planta)
+data/
+informes/
+plantas/*/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Material de planta y documentación de terceros: no se versiona
+plantas/**/*.L5X
+plantas/**/*.l5x
+*.pdf

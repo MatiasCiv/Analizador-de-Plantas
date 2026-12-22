@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="33.17" TargetName="SIM_MAP_SUB" TargetType="Routine" TargetSubType="RLL" ContainsContext="true" ExportDate="Tue Dec 22 07:28:00 2026" ExportOptions="References NoRawData L5KData DecoratedData Context Dependencies ForceProtectedEncoding AllProjDocTrans">
+  <Controller Use="Context" Name="SIM_TEST_ONLY">
+    <DataTypes Use="Context">
+      <DataType Name="SIM_Fault" Family="NoFamily" Class="User">
+        <Members>
+          <Member Name="Storage" DataType="SINT" Dimension="0" Hidden="true" ExternalAccess="Read/Write" Radix="Decimal" />
+          <Member Name="Fault_Active" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Storage" BitNumber="0" />
+        </Members>
+      </DataType>
+      <DataType Name="SIM_Equipment" Family="NoFamily" Class="User">
+        <Members>
+          <Member Name="SEQ1" DataType="DINT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" />
+          <Member Name="STATE" DataType="DINT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" />
+          <Member Name="Bits" DataType="SINT" Dimension="0" Hidden="true" ExternalAccess="Read/Write" Radix="Decimal" />
+          <Member Name="READY2LOAD" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Bits" BitNumber="0" />
+          <Member Name="LOADED" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Bits" BitNumber="1" />
+          <Member Name="UNLOADING" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Bits" BitNumber="2" />
+          <Member Name="UNLOADED" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Bits" BitNumber="3" />
+          <Member Name="READY2UNLOAD" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Bits" BitNumber="4" />
+          <Member Name="FLT" DataType="SIM_Fault" Dimension="0" Hidden="false" ExternalAccess="Read/Write" />
+        </Members>
+      </DataType>
+    </DataTypes>
+    <Programs Use="Context">
+      <Program Use="Context" Name="MainProgram">
+        <Tags Use="Context">
+          <Tag Name="Sub_Seq" TagType="Base" DataType="DINT" Radix="Decimal" Constant="false" ExternalAccess="None"/>
+          <Tag Name="Sub_Eq" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="None"/>
+        </Tags>
+        <Routines Use="Context">
+          <Routine Use="Target" Name="SIM_MAP_SUB" Type="RLL">
+            <RLLContent>
+              <Rung Number="0" Type="N"><Text><![CDATA[SBR(Sub_Seq,Sub_Eq);]]></Text></Rung>
+              <Rung Number="1" Type="N"><Text><![CDATA[MOV(Sub_Seq,Sub_Eq.SEQ1);]]></Text></Rung>
+              <Rung Number="2" Type="N"><Text><![CDATA[[EQU(Sub_Seq,200) ,EQU(Sub_Seq,900) ]MOV(0,Sub_Eq.STATE);]]></Text></Rung>
+              <Rung Number="3" Type="N"><Text><![CDATA[GEQ(Sub_Seq,300)LES(Sub_Seq,900)MOV(2,Sub_Eq.STATE);]]></Text></Rung>
+              <Rung Number="4" Type="N"><Text><![CDATA[EQU(Sub_Seq,200)OTE(Sub_Eq.READY2LOAD);]]></Text></Rung>
+              <Rung Number="5" Type="N"><Text><![CDATA[GEQ(Sub_Seq,500)LEQ(Sub_Seq,701)OTE(Sub_Eq.LOADED);]]></Text></Rung>
+              <Rung Number="6" Type="N"><Text><![CDATA[GEQ(Sub_Seq,700)LEQ(Sub_Seq,701)OTE(Sub_Eq.READY2UNLOAD);]]></Text></Rung>
+              <Rung Number="7" Type="N"><Text><![CDATA[GEQ(Sub_Seq,800)LEQ(Sub_Seq,810)OTE(Sub_Eq.UNLOADING);]]></Text></Rung>
+              <Rung Number="8" Type="N"><Text><![CDATA[EQU(Sub_Seq,900)OTE(Sub_Eq.UNLOADED);]]></Text></Rung>
+              <Rung Number="9" Type="N"><Text><![CDATA[EQU(Sub_Seq,801)OTE(Sub_Eq.FLT.Fault_Active);]]></Text></Rung>
+              <Rung Number="10" Type="N"><Text><![CDATA[RET(Sub_Eq);]]></Text></Rung>
+            </RLLContent>
+          </Routine>
+        </Routines>
+      </Program>
+    </Programs>
+  </Controller>
+</RSLogix5000Content>

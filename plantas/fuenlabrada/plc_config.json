@@ -1,0 +1,1871 @@
+{
+  "general": {
+    "default_refresh_ms": 500,
+    "slow_refresh_ms": 3000,
+    "pfd_xlsx": "FUENLABRADA (ES) - PFD 20260114.xlsx",
+    "default_base_time_s": 5.0,
+    "min_refresh_ms": 100,
+    "max_refresh_ms": 2000,
+    "log_level": "INFO"
+  },
+  "plcs": [
+    {
+      "name": "PLC_FUENLABRADA",
+      "enabled": true,
+      "ip": "10.24.146.53",
+      "slot": 0,
+      "timeout_ms": 1000,
+      "transfer_rules": [
+        {
+          "id": "kl2_cc4s2",
+          "version": 2,
+          "previous": "L1_KL2_CC4S1",
+          "station": "L1_KL2_CC4S2",
+          "next": "L1_KL2_CC4S3",
+          "zone": "L1_KL2_ZONE",
+          "zone_fields": ["AutoOn", "ZoneOK"],
+          "occupied_states": [1, 2, 3],
+          "discrepancy_states": [1, 3],
+          "empty_states": [0],
+          "start_sequences": [800],
+          "active_sequences": [800, 801],
+          "confirm_station": "next",
+          "confirm_field": "Loaded",
+          "confirm_values": [true],
+          "complete_on_exit": true,
+          "reset_sequences": [0, 100],
+          "red_factor": 3.0
+        },
+        {"id": "ai0_cc1s1", "version": 1, "previous": "L1_AI0_CT1", "station": "L1_AI0_CC1S1", "next": "L1_AI0_CC1S2", "zone": "L1_AI0_ZONE", "complete_on_exit": true},
+        {"id": "ai0_cc1s2", "version": 1, "previous": "L1_AI0_CC1S1", "station": "L1_AI0_CC1S2", "next": "L1_AI0_CC1S3", "zone": "L1_AI0_ZONE", "complete_on_exit": true},
+        {"id": "ai0_cc1s3", "version": 1, "previous": "L1_AI0_CC1S2", "station": "L1_AI0_CC1S3", "next": "L1_AI0_CC1S4", "zone": "L1_AI0_ZONE", "complete_on_exit": true},
+        {"id": "ai0_cc1s4", "version": 1, "previous": "L1_AI0_CC1S3", "station": "L1_AI0_CC1S4", "next": "L1_AI0_CC1S5", "zone": "L1_AI0_ZONE", "complete_on_exit": true},
+        {"id": "ai2_cc3s1", "version": 1, "previous": "L1_AI2_CC2S1", "station": "L1_AI2_CC3S1", "next": "L1_AI2_CC4S1", "zone": "L1_AI2_ZONE", "complete_on_exit": true},
+        {"id": "ai2_cc4s1", "version": 1, "previous": "L1_AI2_CC3S1", "station": "L1_AI2_CC4S1", "next": "L1_AI2_CC4S2", "zone": "L1_AI2_ZONE", "complete_on_exit": true},
+        {"id": "ai2_cc5s3", "version": 1, "previous": "L1_AI2_CC5S2", "station": "L1_AI2_CC5S3", "next": "L1_KL1_CT1", "zone": "L1_AI2_ZONE", "complete_on_exit": true},
+        {"id": "cd_cc1s2", "version": 1, "previous": "L1_CD_CC1S1", "station": "L1_CD_CC1S2", "next": "L1_CD_CC1S3", "zone": "L1_CD_ZONE", "complete_on_exit": true},
+        {"id": "cd_cc1s3", "version": 1, "previous": "L1_CD_CC1S2", "station": "L1_CD_CC1S3", "next": "L1_CD_CC1S4", "zone": "L1_CD_ZONE", "complete_on_exit": true},
+        {"id": "cd_cc1s6", "version": 1, "previous": "L1_CD_CC1S5", "station": "L1_CD_CC1S6", "next": "L1_CD_CC1S7", "zone": "L1_CD_ZONE", "complete_on_exit": true},
+        {"id": "cd_cc1s7", "version": 1, "previous": "L1_CD_CC1S6", "station": "L1_CD_CC1S7", "next": "L1_CD_CC2S1", "zone": "L1_CD_ZONE", "complete_on_exit": true},
+        {"id": "cd_cc2s1", "version": 1, "previous": "L1_CD_CC1S7", "station": "L1_CD_CC2S1", "next": "L1_CD_CC2S2", "zone": "L1_CD_ZONE", "complete_on_exit": true},
+        {"id": "cd_cc2s2", "version": 1, "previous": "L1_CD_CC2S1", "station": "L1_CD_CC2S2", "next": "L1_CD_CC2S3", "zone": "L1_CD_ZONE", "complete_on_exit": true},
+        {"id": "cd_cc2s3", "version": 1, "previous": "L1_CD_CC2S2", "station": "L1_CD_CC2S3", "next": "L1_CD_CC2S4", "zone": "L1_CD_ZONE", "complete_on_exit": true},
+        {"id": "cl1_cc1s1", "version": 1, "previous": "L1_RL0_CT2", "station": "L1_CL1_CC1S1", "next": "L1_CL1_CC1S2", "zone": "L1_CL1_ZONE", "complete_on_exit": true},
+        {"id": "cl1_cc1s2", "version": 1, "previous": "L1_CL1_CC1S1", "station": "L1_CL1_CC1S2", "next": "L1_CL1_CC2S1", "zone": "L1_CL1_ZONE", "complete_on_exit": true},
+        {"id": "cl1_cc3s2", "version": 1, "previous": "L1_CL1_CC3S1", "station": "L1_CL1_CC3S2", "next": "L1_CL1_CC3S3", "zone": "L1_CL1_ZONE", "complete_on_exit": true},
+        {"id": "cl2_cc1s2", "version": 1, "previous": "L1_CL2_CC1S1", "station": "L1_CL2_CC1S2", "next": "L1_CL2_CC1S3", "zone": "L1_CL2_ZONE", "complete_on_exit": true},
+        {"id": "cl2_cc1s3", "version": 1, "previous": "L1_CL2_CC1S2", "station": "L1_CL2_CC1S3", "next": "L1_CL2_CC1S4", "zone": "L1_CL2_ZONE", "complete_on_exit": true},
+        {"id": "cl2_cc1s4", "version": 1, "previous": "L1_CL2_CC1S3", "station": "L1_CL2_CC1S4", "next": "L1_CL2_CC1S5", "zone": "L1_CL2_ZONE", "complete_on_exit": true},
+        {"id": "cl2_cc1s5", "version": 1, "previous": "L1_CL2_CC1S4", "station": "L1_CL2_CC1S5", "next": "L1_CL2_CC1S6", "zone": "L1_CL2_ZONE", "complete_on_exit": true},
+        {"id": "kl1_cc2s1", "version": 1, "previous": "L1_KL1_CT1", "station": "L1_KL1_CC2S1", "next": "L1_KL1_CC2S2", "zone": "L1_KL1_ZONE", "complete_on_exit": true},
+        {"id": "kl1_cc2s2", "version": 1, "previous": "L1_KL1_CC2S1", "station": "L1_KL1_CC2S2", "next": "L1_KL1_CC2S3", "zone": "L1_KL1_ZONE", "complete_on_exit": true},
+        {"id": "kl1_cc2s3", "version": 1, "previous": "L1_KL1_CC2S2", "station": "L1_KL1_CC2S3", "next": "L1_KL1_CC2S4", "zone": "L1_KL1_ZONE", "complete_on_exit": true},
+        {"id": "kl1_cc2s4", "version": 1, "previous": "L1_KL1_CC2S3", "station": "L1_KL1_CC2S4", "next": "L1_KL1_CC2S5", "zone": "L1_KL1_ZONE", "complete_on_exit": true},
+        {"id": "kl1_cc2s5", "version": 1, "previous": "L1_KL1_CC2S4", "station": "L1_KL1_CC2S5", "next": "L1_KL1_CC3S1", "zone": "L1_KL1_ZONE", "complete_on_exit": true},
+        {"id": "kl1_cc3s1", "version": 1, "previous": "L1_KL1_CC2S5", "station": "L1_KL1_CC3S1", "next": "L1_KL1_CC3S2", "zone": "L1_KL1_ZONE", "complete_on_exit": true},
+        {"id": "kl1_cc3s2", "version": 1, "previous": "L1_KL1_CC3S1", "station": "L1_KL1_CC3S2", "next": "L1_KL2_CC1S1", "zone": "L1_KL1_ZONE", "complete_on_exit": true},
+        {"id": "kl2_cc4s1", "version": 1, "previous": "L1_KL2_CT2", "station": "L1_KL2_CC4S1", "next": "L1_KL2_CC4S2", "zone": "L1_KL2_ZONE", "complete_on_exit": true},
+        {"id": "kl2_rc1s1", "version": 1, "previous": "L1_KL2_CT1", "station": "L1_KL2_RC1S1", "next": "L1_KL2_RC1S2", "zone": "L1_KL2_ZONE", "complete_on_exit": true},
+        {"id": "kl2_rc1s2", "version": 1, "previous": "L1_KL2_RC1S1", "station": "L1_KL2_RC1S2", "next": "L1_KL2_CT2", "zone": "L1_KL2_ZONE", "complete_on_exit": true},
+        {"id": "pl1_cc1s2", "version": 1, "previous": "L1_PL1_CC1S1", "station": "L1_PL1_CC1S2", "next": "L1_PL1_CC1S3", "zone": "L1_PL1_ZONE", "complete_on_exit": true},
+        {"id": "pl1_cc1s3", "version": 1, "previous": "L1_PL1_CC1S2", "station": "L1_PL1_CC1S3", "next": "L1_PL1_RC1S1", "zone": "L1_PL1_ZONE", "complete_on_exit": true},
+        {"id": "pl1_cc2s1", "version": 1, "previous": "L1_PL1_RC1S2", "station": "L1_PL1_CC2S1", "next": "L1_PL1_CC2S2", "zone": "L1_PL1_ZONE", "complete_on_exit": true},
+        {"id": "pl1_cc2s2", "version": 1, "previous": "L1_PL1_CC2S1", "station": "L1_PL1_CC2S2", "next": "L1_PL1_CC2S3", "zone": "L1_PL1_ZONE", "complete_on_exit": true},
+        {"id": "pl1_rc1s1", "version": 1, "previous": "L1_PL1_CC1S3", "station": "L1_PL1_RC1S1", "next": "L1_PL1_RC1S2", "zone": "L1_PL1_ZONE", "complete_on_exit": true},
+        {"id": "pl4_cc1s1", "version": 1, "previous": "L1_CL2_CC1S6", "station": "L1_PL4_CC1S1", "next": "L1_PL4_RC1S1", "zone": "L1_PL4_ZONE", "complete_on_exit": true},
+        {"id": "pl4_cc2s1", "version": 1, "previous": "L1_PL4_RC1S2", "station": "L1_PL4_CC2S1", "next": "L1_PL4_CC3S1", "zone": "L1_PL4_ZONE", "complete_on_exit": true},
+        {"id": "pl4_rc1s1", "version": 1, "previous": "L1_PL4_CC1S1", "station": "L1_PL4_RC1S1", "next": "L1_PL4_RC1S2", "zone": "L1_PL4_ZONE", "complete_on_exit": true},
+        {"id": "rl0_cc12s3", "version": 1, "previous": "L1_RL0_CC12S2", "station": "L1_RL0_CC12S3", "next": "L1_RL0_CC12S4", "zone": "L1_RL0_ZONE", "complete_on_exit": true},
+        {"id": "rl0_cc1s2", "version": 1, "previous": "L1_RL0_CC1S1", "station": "L1_RL0_CC1S2", "next": "L1_RL0_CC1S3", "zone": "L1_RL0_ZONE", "complete_on_exit": true},
+        {"id": "rl0_cc1s3", "version": 1, "previous": "L1_RL0_CC1S2", "station": "L1_RL0_CC1S3", "next": "L1_RL0_CC3", "zone": "L1_RL0_ZONE", "complete_on_exit": true},
+        {"id": "rl0_rc2s1", "version": 1, "previous": "L1_RL0_RC1S4", "station": "L1_RL0_RC2S1", "next": "L1_RL0_RC2S2", "zone": "L1_RL0_ZONE", "complete_on_exit": true},
+        {"id": "rl0_rc2s3", "version": 1, "previous": "L1_RL0_RC2S2", "station": "L1_RL0_RC2S3", "next": "L1_RL0_RC2S4", "zone": "L1_RL0_ZONE", "complete_on_exit": true},
+        {"id": "l2_cd_cc1s2", "version": 1, "previous": "L2_CD_CC1S1", "station": "L2_CD_CC1S2", "next": "L2_CD_CC2S1", "zone": "L2_CD_ZONE", "complete_on_exit": true},
+        {"id": "l2_cd_cc2s1", "version": 1, "previous": "L2_CD_CC1S2", "station": "L2_CD_CC2S1", "next": "L2_CD_CC2S2", "zone": "L2_CD_ZONE", "complete_on_exit": true},
+        {"id": "l2_cd_cc2s2", "version": 1, "previous": "L2_CD_CC2S1", "station": "L2_CD_CC2S2", "next": "L2_CD_CC2S3", "zone": "L2_CD_ZONE", "complete_on_exit": true},
+        {"id": "l2_cd_cc2s3", "version": 1, "previous": "L2_CD_CC2S2", "station": "L2_CD_CC2S3", "next": "L2_CD_CC2S4", "zone": "L2_CD_ZONE", "complete_on_exit": true}
+      ],
+      "dwell_rules": [
+        {"zone": "L1_AI0_ZONE", "zone_fields": ["AutoOn"], "presence_fields": ["PalletPresent"], "stations": ["L1_AI0_CT1"]},
+        {"zone": "L1_AI0_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["PalletPresent"], "stations": ["L1_AI0_CC1S5", "L1_AI0_CC1S6", "L1_AI0_CC2S1", "L1_AI0_CC2S2"]},
+        {"zone": "L1_AI2_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["PalletPresent"], "stations": ["L1_AI2_CC1S1", "L1_AI2_CC4S2", "L1_AI2_CC4S3", "L1_AI2_CC5S2"]},
+        {"zone": "L1_CD_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["PalletPresent"], "stations": ["L1_CD_CC1S1", "L1_CD_CC1S4", "L1_CD_CC1S5", "L1_CD_CC2S4"]},
+        {"zone": "L1_CL1_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["PalletPresent"], "stations": ["L1_CL1_CC3S1", "L1_CL1_CC3S3", "L1_CL1_CT1"]},
+        {"zone": "L1_AI0_ZONE", "zone_fields": ["AutoOn"], "presence_fields": ["EntryPresent"], "stations": ["L1_AI0_NR1"]},
+        {"zone": "L1_AI2_ZONE", "zone_fields": ["AutoOn"], "presence_fields": ["EntryPresent"], "stations": ["L1_AI2_NR1"]},
+        {"zone": "L1_RL0_ZONE", "zone_fields": ["AutoOn"], "presence_fields": ["EntryPresent"], "stations": ["L1_RL0_NR1"]},
+        {"zone": "L1_PL3_ZONE", "zone_fields": ["AutoRun"], "presence_fields": ["PalletPresent"], "stations": ["L1_PL3_ST1"]},
+        {"zone": "L1_PL4_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["EntryPresent"], "stations": ["L1_PL4_S20"]},
+        {"zone": "L1_CL2_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["PalletPresent"], "stations": ["L1_CL2_CC1S1", "L1_CL2_CC1S6"]},
+        {"zone": "L1_KL1_ZONE", "zone_fields": ["AutoRun"], "presence_fields": ["PalletPresent"], "stations": ["L1_KL1_CT1"]},
+        {"zone": "L1_KL2_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["PalletPresent"], "stations": ["L1_KL2_CC1S1", "L1_KL2_CC1S2", "L1_KL2_CC4S3"]},
+        {"zone": "L1_KL2_ZONE", "zone_fields": ["AutoRun"], "presence_fields": ["DataPresent"], "stations": ["L1_KL2_CC1", "L1_KL2_CC2", "L1_KL2_CC3"]},
+        {"zone": "L1_KL2_ZONE", "zone_fields": ["AutoRun"], "presence_fields": ["PalletPresent"], "stations": ["L1_KL2_CT1", "L1_KL2_CT2"]},
+        {"zone": "L1_PL1_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["PalletPresent"], "stations": ["L1_PL1_CC1S1", "L1_PL1_CC2S3", "L1_PL1_RC1S2"]},
+        {"zone": "L1_PL2_ZONE", "zone_fields": ["AutoRun"], "presence_fields": ["PalletPresent"], "stations": ["L1_PL2_ST1"]},
+        {"zone": "L1_PL4_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["PalletPresent"], "stations": ["L1_PL4_CC3S1", "L1_PL4_RC1S2"]},
+        {"zone": "L1_RL0_ZONE", "zone_fields": ["AutoOn"], "presence_fields": ["PalletPresent"], "stations": ["L1_RL0_CT2"]},
+        {"zone": "L1_RL0_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["PalletPresent"], "stations": ["L1_RL0_CC11S1", "L1_RL0_CC12S1", "L1_RL0_CC12S2", "L1_RL0_CC12S4", "L1_RL0_CC1S1", "L1_RL0_CC2LP1", "L1_RL0_CC2LP2", "L1_RL0_CC3", "L1_RL0_RC1S1", "L1_RL0_RC1S2", "L1_RL0_RC1S3", "L1_RL0_RC1S4", "L1_RL0_RC2S2", "L1_RL0_RC2S4", "L1_RL0_RC2S5"]},
+        {"zone": "L1_SI_ZONE", "zone_fields": ["AutoRun"], "presence_fields": ["PalletPresent"], "stations": ["L1_SI_CT1", "L1_SI_SC1", "L1_SI_SC2", "L1_SI_SC3", "L1_SI_SC4", "L1_SI_SC5", "L1_SI_SC6"]},
+        {"zone": "L2_CD_ZONE", "zone_fields": ["AutoOn"], "presence_fields": ["DataPresent"], "stations": ["L2_CD_RC1"]},
+        {"zone": "L2_CD_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["PalletPresent"], "stations": ["L2_CD_CC1S1", "L2_CD_CC2S4", "L2_CD_RC3S1"]},
+        {"zone": "L2_PS_ZONE", "zone_fields": ["AutoOn", "ZoneOK"], "presence_fields": ["PalletPresent"], "stations": ["L2_PS_CC1S1", "L2_PS_RC2S1"]},
+        {"zone": "L2_SI_ZONE", "zone_fields": ["AutoOn"], "presence_fields": ["PalletPresent"], "stations": ["L2_SI_CT1", "L2_SI_SC1", "L2_SI_SC2", "L2_SI_SC3", "L2_SI_SC4", "L2_SI_SC5", "L2_SI_SC6"]}
+      ],
+      "field_templates": {
+        "PalletPresent": {"tag": "{name}.PALLET_DATA.PalletPresent", "type": "BOOL"},
+        "EntryPresent": {"tag": "{name}.PALLET_DATA[0].PalletPresent", "type": "BOOL"},
+        "DataPresent": {"tag": "{name}.Data_Present", "type": "BOOL"},
+        "AutoRun": {"tag": "{name}.AUTO_RUN", "type": "BOOL"},
+        "Sequence1": {"tag": "{name}.SEQ1", "type": "DINT"},
+        "State": {"tag": "{name}.STATE", "type": "DINT"},
+        "RedyToLoad": {"tag": "{name}.READY2LOAD", "type": "BOOL"},
+        "Loaded": {"tag": "{name}.LOADED", "type": "BOOL"},
+        "AutoOn": {"tag": "{name}.AUTO_ON", "type": "BOOL"},
+        "ZoneOK": {"tag": "{name}.ZONE_OK", "type": "BOOL"}
+      },
+      "rule_only_stations": [
+        "L1_AI0_CC1S1", "L1_AI0_CC1S2", "L1_AI0_CC1S3", "L1_AI0_CC1S4", "L1_AI0_CC1S5",
+        "L1_AI0_CT1", "L1_AI2_CC2S1", "L1_AI2_CC3S1", "L1_AI2_CC4S1", "L1_AI2_CC4S2",
+        "L1_AI2_CC5S2", "L1_AI2_CC5S3", "L1_CD_CC1S1", "L1_CD_CC1S2", "L1_CD_CC1S3",
+        "L1_CD_CC1S4", "L1_CD_CC1S5", "L1_CD_CC1S6", "L1_CD_CC1S7", "L1_CD_CC2S1",
+        "L1_CD_CC2S2", "L1_CD_CC2S3", "L1_CD_CC2S4", "L1_CD_ZONE", "L1_CL1_CC1S1",
+        "L1_CL1_CC1S2", "L1_CL1_CC2S1", "L1_CL1_CC3S1", "L1_CL1_CC3S2", "L1_CL1_CC3S3",
+        "L1_CL1_ZONE", "L1_CL2_CC1S1", "L1_CL2_CC1S2", "L1_CL2_CC1S3", "L1_CL2_CC1S4",
+        "L1_CL2_CC1S5", "L1_CL2_CC1S6", "L1_CL2_ZONE", "L1_KL1_CC2S1", "L1_KL1_CC2S2",
+        "L1_KL1_CC2S3", "L1_KL1_CC2S4", "L1_KL1_CC2S5", "L1_KL1_CC3S1", "L1_KL1_CC3S2",
+        "L1_KL1_CT1", "L1_KL1_ZONE", "L1_PL1_CC1S1", "L1_PL1_CC1S2", "L1_PL1_CC1S3",
+        "L1_PL1_CC2S1", "L1_PL1_CC2S2", "L1_PL1_CC2S3", "L1_PL1_RC1S1", "L1_PL1_RC1S2",
+        "L1_PL1_ZONE", "L1_PL4_CC1S1", "L1_PL4_CC2S1", "L1_PL4_CC3S1", "L1_PL4_RC1S1",
+        "L1_PL4_RC1S2", "L1_RL0_CC12S2", "L1_RL0_CC12S3", "L1_RL0_CC12S4", "L1_RL0_CC1S1",
+        "L1_RL0_CC1S2", "L1_RL0_CC1S3", "L1_RL0_CC3", "L1_RL0_CT2", "L1_RL0_RC1S4",
+        "L1_RL0_RC2S1", "L1_RL0_RC2S2", "L1_RL0_RC2S3", "L1_RL0_RC2S4", "L2_CD_CC1S1",
+        "L2_CD_CC1S2", "L2_CD_CC2S1", "L2_CD_CC2S2", "L2_CD_CC2S3", "L2_CD_CC2S4",
+        "L2_CD_ZONE"
+      ],
+      "stations": [
+        {
+          "name": "L1_AI0_CC1S1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_AI0_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_AI0_CC1S1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_AI0_CC1S1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_AI0_CC1S1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_AI0_CC1S1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_AI0_CC1S1.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_AI0_CC1S1.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_AI0_CC1S1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_AI0_CC1S1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": false
+        },
+        {
+          "name": "L1_AI0_NR1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_AI0_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_AI0_NR1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_AI0_NR1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_AI0_NR1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_AI0_NR1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_AI0_NR1.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_AI0_NR1.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_AI0_NR1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_AI0_NR1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_AI2_NR1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_AI2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_AI2_NR1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_AI2_NR1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_AI2_NR1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_AI2_NR1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_AI2_NR1.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_AI2_NR1.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_AI2_NR1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_AI2_NR1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_CC1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_CC1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_CC1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_CC1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_CC1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_CC1.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_CC1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_CC1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_CC1S1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_CC1S1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_CC1S1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_CC1S1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_CC1S1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_CC1S1.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_KL2_CC1S1.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_CC1S1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_CC1S1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_CC1S2",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_CC1S2.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_CC1S2.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_CC1S2.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_CC1S2.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_CC1S2.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_KL2_CC1S2.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_CC1S2.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_CC1S2.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_CC2",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_CC2.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_CC2.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_CC2.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_CC2.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_CC2.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_CC2.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_CC2.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_CC3",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_CC3.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_CC3.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_CC3.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_CC3.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_CC3.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_CC3.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_CC3.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_CC4S1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_CC4S1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_CC4S1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_CC4S1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_CC4S1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_CC4S1.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_KL2_CC4S1.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_CC4S1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_CC4S1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_CC4S2",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_CC4S2.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_CC4S2.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_CC4S2.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_CC4S2.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_CC4S2.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_KL2_CC4S2.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_CC4S2.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_CC4S2.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_CC4S3",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_CC4S3.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_CC4S3.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_CC4S3.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_CC4S3.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_CC4S3.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_KL2_CC4S3.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_CC4S3.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_CC4S3.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_CT1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_CT1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_CT1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_CT1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_CT1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_CT1.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_CT1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_CT1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_CT2",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_CT2.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_CT2.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_CT2.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_CT2.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_CT2.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_CT2.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_CT2.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_RC1S1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_RC1S1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_RC1S1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_RC1S1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_RC1S1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_RC1S1.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_KL2_RC1S1.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_RC1S1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_RC1S1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_RC1S2",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_KL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_KL2_RC1S2.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_KL2_RC1S2.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_KL2_RC1S2.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_KL2_RC1S2.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_KL2_RC1S2.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_KL2_RC1S2.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_KL2_RC1S2.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_RC1S2.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_PL2_ST1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_PL2_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_PL2_ST1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_PL2_ST1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_PL2_ST1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_PL2_ST1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_PL2_ST1.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_PL2_ST1.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_PL2_ST1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_PL2_ST1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_PL3_ST1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_PL3_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_PL3_ST1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_PL3_ST1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_PL3_ST1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_PL3_ST1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_PL3_ST1.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_PL3_ST1.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_PL3_ST1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_PL3_ST1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_PL4_S20",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_PL4_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_PL4_S20.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_PL4_S20.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_PL4_S20.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_PL4_S20.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_PL4_S20.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_PL4_S20.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_PL4_S20.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_PL4_S20.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_PS_S20",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_PS_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_PS_S20.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_PS_S20.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_PS_S20.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_PS_S20.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_PS_S20.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_PS_S20.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_PS_S20.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_PS_S20.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_RL0_NR1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_RL0_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_RL0_NR1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_RL0_NR1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_RL0_NR1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_RL0_NR1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_RL0_NR1.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L1_RL0_NR1.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_RL0_NR1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_RL0_NR1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_SI_CT1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_SI_CT1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_SI_CT1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_SI_CT1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_SI_CT1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_SI_CT1.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_SI_CT1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_SI_CT1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_SI_SC1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_SI_SC1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_SI_SC1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_SI_SC1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_SI_SC1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_SI_SC1.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_SI_SC1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_SI_SC1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_SI_SC2",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_SI_SC2.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_SI_SC2.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_SI_SC2.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_SI_SC2.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_SI_SC2.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_SI_SC2.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_SI_SC2.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_SI_SC3",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_SI_SC3.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_SI_SC3.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_SI_SC3.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_SI_SC3.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_SI_SC3.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_SI_SC3.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_SI_SC3.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_SI_SC4",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_SI_SC4.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_SI_SC4.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_SI_SC4.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_SI_SC4.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_SI_SC4.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_SI_SC4.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_SI_SC4.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_SI_SC5",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_SI_SC5.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_SI_SC5.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_SI_SC5.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_SI_SC5.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_SI_SC5.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_SI_SC5.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_SI_SC5.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_SI_SC6",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L1_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L1_SI_SC6.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L1_SI_SC6.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L1_SI_SC6.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L1_SI_SC6.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L1_SI_SC6.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L1_SI_SC6.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_SI_SC6.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L2_PS_S20",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L2_PS_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L2_PS_S20.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L2_PS_S20.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L2_PS_S20.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L2_PS_S20.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L2_PS_S20.UNLOADING",
+              "type": "BOOL"
+            },
+            "Unloaded": {
+              "tag": "L2_PS_S20.UNLOADED",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L2_PS_S20.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L2_PS_S20.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L2_SI_CT1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L2_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L2_SI_CT1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L2_SI_CT1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L2_SI_CT1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L2_SI_CT1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L2_SI_CT1.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L2_SI_CT1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L2_SI_CT1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L2_SI_SC1",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L2_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L2_SI_SC1.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L2_SI_SC1.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L2_SI_SC1.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L2_SI_SC1.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L2_SI_SC1.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L2_SI_SC1.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L2_SI_SC1.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L2_SI_SC2",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L2_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L2_SI_SC2.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L2_SI_SC2.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L2_SI_SC2.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L2_SI_SC2.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L2_SI_SC2.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L2_SI_SC2.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L2_SI_SC2.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L2_SI_SC3",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L2_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L2_SI_SC3.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L2_SI_SC3.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L2_SI_SC3.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L2_SI_SC3.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L2_SI_SC3.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L2_SI_SC3.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L2_SI_SC3.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L2_SI_SC4",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L2_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L2_SI_SC4.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L2_SI_SC4.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L2_SI_SC4.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L2_SI_SC4.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L2_SI_SC4.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L2_SI_SC4.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L2_SI_SC4.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L2_SI_SC5",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L2_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L2_SI_SC5.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L2_SI_SC5.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L2_SI_SC5.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L2_SI_SC5.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L2_SI_SC5.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L2_SI_SC5.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L2_SI_SC5.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L2_SI_SC6",
+          "entity": "STATION",
+          "key": "TIME",
+          "zone": "L2_SI_ZONE",
+          "fields": {
+            "Sequence1": {
+              "tag": "L2_SI_SC6.SEQ1",
+              "type": "DINT"
+            },
+            "State": {
+              "tag": "L2_SI_SC6.STATE",
+              "type": "DINT"
+            },
+            "RedyToLoad": {
+              "tag": "L2_SI_SC6.READY2LOAD",
+              "type": "BOOL"
+            },
+            "Loaded": {
+              "tag": "L2_SI_SC6.LOADED",
+              "type": "BOOL"
+            },
+            "Unloading": {
+              "tag": "L2_SI_SC6.UNLOADING",
+              "type": "BOOL"
+            },
+            "ReadyToUnload": {
+              "tag": "L2_SI_SC6.READY2UNLOAD",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L2_SI_SC6.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "fast",
+          "enabled": true
+        },
+        {
+          "name": "L1_AI0_ZONE",
+          "entity": "STATION",
+          "key": "TIME",
+          "fields": {
+            "AutoOn": {
+              "tag": "L1_AI0_ZONE.AUTO_ON",
+              "type": "BOOL"
+            },
+            "AutoRun": {
+              "tag": "L1_AI0_ZONE.AUTO_RUN",
+              "type": "BOOL"
+            },
+            "ManualOn": {
+              "tag": "L1_AI0_ZONE.MANUAL_ON",
+              "type": "BOOL"
+            },
+            "ZoneOK": {
+              "tag": "L1_AI0_ZONE.ZONE_OK",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_AI0_ZONE.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "slow",
+          "enabled": true
+        },
+        {
+          "name": "L1_AI2_ZONE",
+          "entity": "STATION",
+          "key": "TIME",
+          "fields": {
+            "AutoOn": {
+              "tag": "L1_AI2_ZONE.AUTO_ON",
+              "type": "BOOL"
+            },
+            "AutoRun": {
+              "tag": "L1_AI2_ZONE.AUTO_RUN",
+              "type": "BOOL"
+            },
+            "ManualOn": {
+              "tag": "L1_AI2_ZONE.MANUAL_ON",
+              "type": "BOOL"
+            },
+            "ZoneOK": {
+              "tag": "L1_AI2_ZONE.ZONE_OK",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_AI2_ZONE.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "slow",
+          "enabled": true
+        },
+        {
+          "name": "L1_KL2_ZONE",
+          "entity": "STATION",
+          "key": "TIME",
+          "fields": {
+            "AutoOn": {
+              "tag": "L1_KL2_ZONE.AUTO_ON",
+              "type": "BOOL"
+            },
+            "AutoRun": {
+              "tag": "L1_KL2_ZONE.AUTO_RUN",
+              "type": "BOOL"
+            },
+            "ManualOn": {
+              "tag": "L1_KL2_ZONE.MANUAL_ON",
+              "type": "BOOL"
+            },
+            "ZoneOK": {
+              "tag": "L1_KL2_ZONE.ZONE_OK",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_KL2_ZONE.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "slow",
+          "enabled": true
+        },
+        {
+          "name": "L1_PL2_ZONE",
+          "entity": "STATION",
+          "key": "TIME",
+          "fields": {
+            "AutoOn": {
+              "tag": "L1_PL2_ZONE.AUTO_ON",
+              "type": "BOOL"
+            },
+            "AutoRun": {
+              "tag": "L1_PL2_ZONE.AUTO_RUN",
+              "type": "BOOL"
+            },
+            "ManualOn": {
+              "tag": "L1_PL2_ZONE.MANUAL_ON",
+              "type": "BOOL"
+            },
+            "ZoneOK": {
+              "tag": "L1_PL2_ZONE.ZONE_OK",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_PL2_ZONE.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "slow",
+          "enabled": true
+        },
+        {
+          "name": "L1_PL3_ZONE",
+          "entity": "STATION",
+          "key": "TIME",
+          "fields": {
+            "AutoOn": {
+              "tag": "L1_PL3_ZONE.AUTO_ON",
+              "type": "BOOL"
+            },
+            "AutoRun": {
+              "tag": "L1_PL3_ZONE.AUTO_RUN",
+              "type": "BOOL"
+            },
+            "ManualOn": {
+              "tag": "L1_PL3_ZONE.MANUAL_ON",
+              "type": "BOOL"
+            },
+            "ZoneOK": {
+              "tag": "L1_PL3_ZONE.ZONE_OK",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_PL3_ZONE.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "slow",
+          "enabled": true
+        },
+        {
+          "name": "L1_PL4_ZONE",
+          "entity": "STATION",
+          "key": "TIME",
+          "fields": {
+            "AutoOn": {
+              "tag": "L1_PL4_ZONE.AUTO_ON",
+              "type": "BOOL"
+            },
+            "AutoRun": {
+              "tag": "L1_PL4_ZONE.AUTO_RUN",
+              "type": "BOOL"
+            },
+            "ManualOn": {
+              "tag": "L1_PL4_ZONE.MANUAL_ON",
+              "type": "BOOL"
+            },
+            "ZoneOK": {
+              "tag": "L1_PL4_ZONE.ZONE_OK",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_PL4_ZONE.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "slow",
+          "enabled": true
+        },
+        {
+          "name": "L1_PS_ZONE",
+          "entity": "STATION",
+          "key": "TIME",
+          "fields": {
+            "AutoOn": {
+              "tag": "L1_PS_ZONE.AUTO_ON",
+              "type": "BOOL"
+            },
+            "AutoRun": {
+              "tag": "L1_PS_ZONE.AUTO_RUN",
+              "type": "BOOL"
+            },
+            "ManualOn": {
+              "tag": "L1_PS_ZONE.MANUAL_ON",
+              "type": "BOOL"
+            },
+            "ZoneOK": {
+              "tag": "L1_PS_ZONE.ZONE_OK",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_PS_ZONE.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "slow",
+          "enabled": true
+        },
+        {
+          "name": "L1_RL0_ZONE",
+          "entity": "STATION",
+          "key": "TIME",
+          "fields": {
+            "AutoOn": {
+              "tag": "L1_RL0_ZONE.AUTO_ON",
+              "type": "BOOL"
+            },
+            "AutoRun": {
+              "tag": "L1_RL0_ZONE.AUTO_RUN",
+              "type": "BOOL"
+            },
+            "ManualOn": {
+              "tag": "L1_RL0_ZONE.MANUAL_ON",
+              "type": "BOOL"
+            },
+            "ZoneOK": {
+              "tag": "L1_RL0_ZONE.ZONE_OK",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_RL0_ZONE.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "slow",
+          "enabled": true
+        },
+        {
+          "name": "L1_SI_ZONE",
+          "entity": "STATION",
+          "key": "TIME",
+          "fields": {
+            "AutoOn": {
+              "tag": "L1_SI_ZONE.AUTO_ON",
+              "type": "BOOL"
+            },
+            "AutoRun": {
+              "tag": "L1_SI_ZONE.AUTO_RUN",
+              "type": "BOOL"
+            },
+            "ManualOn": {
+              "tag": "L1_SI_ZONE.MANUAL_ON",
+              "type": "BOOL"
+            },
+            "ZoneOK": {
+              "tag": "L1_SI_ZONE.ZONE_OK",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L1_SI_ZONE.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "slow",
+          "enabled": true
+        },
+        {
+          "name": "L2_PS_ZONE",
+          "entity": "STATION",
+          "key": "TIME",
+          "fields": {
+            "AutoOn": {
+              "tag": "L2_PS_ZONE.AUTO_ON",
+              "type": "BOOL"
+            },
+            "AutoRun": {
+              "tag": "L2_PS_ZONE.AUTO_RUN",
+              "type": "BOOL"
+            },
+            "ManualOn": {
+              "tag": "L2_PS_ZONE.MANUAL_ON",
+              "type": "BOOL"
+            },
+            "ZoneOK": {
+              "tag": "L2_PS_ZONE.ZONE_OK",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L2_PS_ZONE.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "slow",
+          "enabled": true
+        },
+        {
+          "name": "L2_SI_ZONE",
+          "entity": "STATION",
+          "key": "TIME",
+          "fields": {
+            "AutoOn": {
+              "tag": "L2_SI_ZONE.AUTO_ON",
+              "type": "BOOL"
+            },
+            "AutoRun": {
+              "tag": "L2_SI_ZONE.AUTO_RUN",
+              "type": "BOOL"
+            },
+            "ManualOn": {
+              "tag": "L2_SI_ZONE.MANUAL_ON",
+              "type": "BOOL"
+            },
+            "ZoneOK": {
+              "tag": "L2_SI_ZONE.ZONE_OK",
+              "type": "BOOL"
+            },
+            "FaultActive": {
+              "tag": "L2_SI_ZONE.FLT.Fault_Active",
+              "type": "BOOL"
+            }
+          },
+          "poll_group": "slow",
+          "enabled": true
+        }
+      ],
+      "unavailable_stations": [
+        "L1_RL0_RB1",
+        "L1_RL0_RB2",
+        "L1_RL0_RB3",
+        "L1_RL0_RB4",
+        "L1_RL0_RB5",
+        "L1_RL0_RB6"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,626 @@
+import os
+import sqlite3
+import time
+from transfer_rules import DwellRule, wait_severity
+from xlsx_pfd_loader import render_xlsx_to_scene
+from contextlib import closing
+from datetime import datetime, timedelta
+
+from PySide6.QtCore import QDateTime, QObject, QThread, QTimer, Qt, Signal, Slot
+from PySide6.QtGui import QBrush, QColor, QImage, QPen, QPixmap
+from PySide6.QtWidgets import (
+    QCheckBox, QComboBox,  QDateTimeEdit, QDoubleSpinBox, QGraphicsScene, QGraphicsView,
+    QHBoxLayout, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget,
+)
+
+from heatmap import (
+    BUCKET_SECONDS, PILOT_PLC, STATIONS,
+    compute_station_severity, severity_to_rgb,
+)
+
+DEFAULT_GREEN = QColor(46, 204, 113, 180)
+NO_DATA_GREY = QColor(160, 160, 160, 200)
+OUT_OF_AUTO_GREY = QColor(110, 120, 130, 200)
+NOT_AVAILABLE_BLUE = QColor(93, 173, 226, 200)
+NO_COLOR = QColor(0, 0, 0, 0)
+
+LIVE_LABELS = {
+    "sin_dato": "sin dato",
+    "fuera_auto": "fuera de automático",
+    "vacia_no_disponible": "posterior vacía, no disponible",
+    "espera": "en espera",
+    "sin_condicion": "sin actividad",
+    "en_curso": "transferencia en curso",
+    "sin_transferencia": "sin transferencia",
+}
+
+
+def severity_color(severity):
+    r, g, b = severity_to_rgb(severity)
+    return QColor(r, g, b, 190)
+
+
+def color_rank(brush):
+    """Orden de gravedad con el que se elige el color de una celda fusionada."""
+    color = brush.color()
+    if brush.style() == Qt.NoBrush or color.alpha() == 0:
+        return (0, 0)
+    for rank, reference in enumerate(
+            (DEFAULT_GREEN, NOT_AVAILABLE_BLUE, OUT_OF_AUTO_GREY, NO_DATA_GREY), start=1):
+        if color.name() == reference.name():
+            return (rank, 0)
+    # Por encima del verde, rojo menos verde crece con la severidad
+    return (5, color.red() - color.green())
+
+
+def dwell_live_style(snapshot, mode, base_time_s):
+    if mode == "transferencia":
+        return NO_COLOR, "permanencia: no mide transferencias"
+    status = snapshot["status"]
+    if snapshot["dwell_s"] is not None:
+        return (severity_color(
+                    wait_severity(snapshot["dwell_s"], base_time_s, snapshot["red_factor"])),
+                f"paleta presente {snapshot['dwell_s']:.1f}s")
+    if status == "sin_dato":
+        return NO_DATA_GREY, "sin dato"
+    if status == "fuera_auto":
+        return OUT_OF_AUTO_GREY, LIVE_LABELS[status]
+    return DEFAULT_GREEN, "sin paleta"
+
+
+def dwell_history_style(episodes, has_data, mode, base_time_s, red_factor):
+    if mode == "transferencia":
+        return NO_COLOR, "permanencia: no mide transferencias"
+    times = [d for kind, d, *_ in episodes if kind == "permanencia"]
+    if times:
+        mean = sum(times) / len(times)
+        return (severity_color(wait_severity(mean, base_time_s, red_factor)),
+                f"permanencia: {len(times)} estancias, media {mean:.1f}s, máx. {max(times):.1f}s")
+    if has_data:
+        return DEFAULT_GREEN, "sin paletas"
+    return NO_DATA_GREY, "sin estancias registradas"
+
+
+def live_style(snapshot, mode, base_time_s):
+    """Color y texto de una estación con regla a partir de su último ciclo."""
+    if snapshot.get("kind") == "permanencia":
+        return dwell_live_style(snapshot, mode, base_time_s)
+    wait = mode in ("ocupacion", "conjunto")
+    transfer = mode in ("transferencia", "conjunto")
+    seconds, parts = [], []
+    if wait:
+        parts.append(LIVE_LABELS[snapshot["status"]])
+        if snapshot["wait_s"] is not None:
+            seconds.append(snapshot["wait_s"])
+            parts[-1] += f" {snapshot['wait_s']:.1f}s"
+    if transfer:
+        parts.append(LIVE_LABELS[snapshot["transfer_status"]])
+        if snapshot["transfer_s"] is not None:
+            seconds.append(snapshot["transfer_s"])
+            parts[-1] += f" {snapshot['transfer_s']:.1f}s"
+        if snapshot["last_transfer_s"] is not None:
+            origin = "por secuencia" if snapshot.get("last_transfer_inferred") else "confirmada"
+            parts.append(f"última completada {snapshot['last_transfer_s']:.1f}s ({origin})")
+
+    statuses = ([snapshot["status"]] if wait else []) + (
+        [snapshot["transfer_status"]] if transfer else [])
+    if seconds:
+        color = severity_color(
+            wait_severity(max(seconds), base_time_s, snapshot["red_factor"]))
+    elif "sin_dato" in statuses:
+        color = NO_DATA_GREY
+    elif "fuera_auto" in statuses:
+        color = OUT_OF_AUTO_GREY
+    elif "vacia_no_disponible" in statuses:
+        color = NOT_AVAILABLE_BLUE
+    else:
+        color = DEFAULT_GREEN
+    text = " | ".join(parts)
+    if snapshot["state"] in (1, 3):
+        text += f" | discrepancia STATE={snapshot['state']}"
+    return color, text
+
+
+def history_style(episodes, has_data, mode, base_time_s, red_factor):
+    """Color y texto de una estación con regla a partir de sus episodios guardados."""
+    waits = [d for kind, d, *_ in episodes if kind == "espera"]
+    transfers = [d for kind, d, status, *_ in episodes
+                 if kind == "transferencia" and status in ("completo", "abierto")]
+    incomplete = sum(kind == "transferencia" and status == "incompleto"
+                     for kind, _, status, *_ in episodes)
+    inferred = sum(episode[0] == "transferencia"
+                   and str(episode[-1]).startswith("por_secuencia") for episode in episodes)
+    discrepancy = sum(d for kind, d, *_ in episodes if kind == "discrepancia")
+    severities, parts = [], []
+    if mode in ("ocupacion", "conjunto"):
+        if waits:
+            mean = sum(waits) / len(waits)
+            severities.append(wait_severity(mean, base_time_s, red_factor))
+            parts.append(f"{len(waits)} esperas, media {mean:.1f}s, máx. {max(waits):.1f}s")
+        else:
+            parts.append("sin esperas")
+    if mode in ("transferencia", "conjunto"):
+        if transfers:
+            mean = sum(transfers) / len(transfers)
+            severities.append(wait_severity(mean, base_time_s, red_factor))
+            origin = f" ({inferred} por secuencia)" if inferred else ""
+            parts.append(f"{len(transfers)} transferencias{origin}, media {mean:.1f}s")
+        else:
+            parts.append("sin transferencias completadas")
+        parts.append(f"{incomplete} incompletas")
+    parts.append(f"discrepancia {discrepancy:.1f}s")
+
+    if severities:
+        color = severity_color(max(severities))
+    elif not (has_data or episodes) or (mode == "transferencia" and incomplete):
+        color = NO_DATA_GREY
+        if not (has_data or episodes):
+            parts = ["sin dato"]
+    else:
+        color = DEFAULT_GREEN
+    return color, " | ".join(parts)
+
+
+class HeatmapReader(QObject):
+    finished = Signal(object)
+    error = Signal(str)
+
+    def __init__(self, path, start, end):
+        super().__init__()
+        self.path = path
+        self.start = start
+        self.end = end
+
+    @Slot()
+    def run(self):
+        try:
+            with closing(sqlite3.connect(self.path, timeout=10)) as conn:
+                conn.execute("PRAGMA query_only=ON")
+                conn.execute("BEGIN")
+                last_start = (
+                    datetime.fromisoformat(self.end) - timedelta(seconds=BUCKET_SECONDS)
+                ).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+
+                # 1. Tiempos de ocupación / retención desde heatmap_buckets
+                rows = conn.execute("""
+                    SELECT station, SUM(valid_seconds), SUM(waiting_seconds)
+                    FROM (
+                        SELECT station, valid_seconds, waiting_seconds,
+                            ROW_NUMBER() OVER (
+                                PARTITION BY station, bucket_start
+                                ORDER BY capture_started DESC, capture_id DESC
+                            ) AS rank
+                        FROM heatmap_buckets
+                        WHERE plc = ? AND bucket_start >= ? AND bucket_start <= ?
+                    )
+                    WHERE rank = 1
+                    GROUP BY station
+                """, (PILOT_PLC, self.start, last_start))
+
+                totals = {
+                    station: {
+                        "valid": float(valid or 0.0),
+                        "occupied": float(waiting or 0.0),
+                        "tx_seconds": 0.0,
+                        "tx_count": 0,
+                    }
+                    for station, valid, waiting in rows
+                }
+
+                # 2. Tiempos reales de transferencia (800/801 -> 900 o unloading -> unloaded) desde events
+                ev_rows = conn.execute("""
+                    SELECT station, timestamp, sequence1, unloading, unloaded
+                    FROM events
+                    WHERE plc = ? AND entity = 'STATION'
+                      AND timestamp >= ? AND timestamp <= ?
+                    ORDER BY station, timestamp ASC
+                """, (PILOT_PLC, self.start, self.end))
+
+                tx_start_by_station = {}
+                last_ts_by_station = {}
+
+                for station, ts_str, seq1, unloading, unloaded in ev_rows:
+                    if station not in STATIONS:
+                        continue
+                    try:
+                        ts = datetime.fromisoformat(ts_str)
+                    except ValueError:
+                        continue
+
+                    last_ts_by_station[station] = ts
+                    is_tx = (unloading == 1 and unloaded != 1) or (seq1 in (800, 801))
+                    is_done = (unloaded == 1) or (seq1 in (900, 200))
+
+                    if is_tx and station not in tx_start_by_station:
+                        tx_start_by_station[station] = ts
+                    elif is_done and station in tx_start_by_station:
+                        dt = (ts - tx_start_by_station.pop(station)).total_seconds()
+                        if 0 < dt <= 300.0:
+                            entry = totals.setdefault(
+                                station, {"valid": 0.0, "occupied": 0.0, "tx_seconds": 0.0, "tx_count": 0}
+                            )
+                            entry["tx_seconds"] += dt
+                            entry["tx_count"] += 1
+
+                # Si alguna estación quedó atascada en descarga al final de la ventana, acumular su tiempo abierto
+                for station, start_ts in tx_start_by_station.items():
+                    end_ts = last_ts_by_station.get(station, start_ts)
+                    dt = (end_ts - start_ts).total_seconds()
+                    if dt > 0:
+                        entry = totals.setdefault(
+                            station, {"valid": 0.0, "occupied": 0.0, "tx_seconds": 0.0, "tx_count": 0}
+                        )
+                        entry["tx_seconds"] += dt
+
+                # 3. Episodios de las estaciones con regla de transferencia
+                if conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='heatmap_episodes'"
+                ).fetchone():
+                    episode_rows = conn.execute("""
+                        SELECT plc, station, kind, duration_s, status, close_reason
+                        FROM heatmap_episodes
+                        WHERE start_ts >= ? AND start_ts <= ?
+                    """, (self.start, self.end))
+                    for plc, station, kind, duration, status, reason in episode_rows:
+                        entry = totals.setdefault(
+                            station, {"valid": 0.0, "occupied": 0.0, "tx_seconds": 0.0, "tx_count": 0}
+                        )
+                        entry.setdefault("episodes", []).append((kind, duration, status, reason))
+
+                self.finished.emit(totals)
+        except (sqlite3.Error, ValueError, TypeError) as exc:
+            self.error.emit(str(exc))
+
+
+class HeatmapWindow(QMainWindow):
+    def __init__(self, db_path, rules=(), pfd_path=None, base_time_s=5.0):
+        super().__init__()
+        self.db_path = db_path
+        self.rules = {rule.station: rule for _, rule in rules}
+        self.live = {}
+        self.thread = None
+        self.reader = None
+        self.period_seconds = 0.0
+        self.last_totals = {}
+
+        self.setWindowTitle("Mapa de calor: Ocupación y Tiempos de Transferencia")
+        self.resize(1400, 900)
+        self.setAttribute(Qt.WA_DeleteOnClose)
+
+        central = QWidget()
+        self.setCentralWidget(central)
+        layout = QVBoxLayout(central)
+
+        # --- Controles de tiempo ---
+        controls = QHBoxLayout()
+        now = QDateTime.currentDateTime()
+        self.start = QDateTimeEdit(now.addSecs(-3600))
+        self.end = QDateTimeEdit(now)
+        for field in (self.start, self.end):
+            field.setCalendarPopup(True)
+            field.setDisplayFormat("yyyy-MM-dd HH:mm:ss")
+
+        self.button = QPushButton("Calcular")
+        self.button.clicked.connect(self.refresh)
+        now_button = QPushButton("Ahora")
+        now_button.clicked.connect(lambda: self.end.setDateTime(QDateTime.currentDateTime()))
+        zoom_in = QPushButton("+")
+        zoom_out = QPushButton("-")
+        fit = QPushButton("Ajustar plano")
+
+        for widget in (QLabel("Desde:"), self.start, QLabel("Hasta:"), self.end,
+                       now_button, self.button, zoom_in, zoom_out, fit):
+            controls.addWidget(widget)
+        layout.addLayout(controls)
+
+        # --- Controles de capa, modo y tiempo base ---
+        selection = QHBoxLayout()
+        self.layer = QComboBox()
+        self.layer.addItem("Todas las capas", "todas")
+        self.layer.addItem("Espera / Salida", "salida")
+        self.layer.addItem("Acumulación SI", "acumulacion")
+
+        self.mode_combo = QComboBox()
+        self.mode_combo.addItem("Conjunto (Ocupación + Transferencia)", "conjunto")
+        self.mode_combo.addItem("Ocupación / Retención de estación", "ocupacion")
+        self.mode_combo.addItem("Tiempo de transferencia entre estaciones", "transferencia")
+
+        self.base_time_spin = QDoubleSpinBox()
+        self.base_time_spin.setRange(0.5, 60.0)
+        self.base_time_spin.setSingleStep(0.5)
+        self.base_time_spin.setValue(base_time_s)
+        self.base_time_spin.setSuffix(" s")
+        self.base_time_spin.setToolTip("Tiempo base esperado (Amarillo en 1x T_base, Rojo en >= 2x T_base)")
+        if self.rules:
+            self.base_time_spin.setToolTip(
+                "Tiempo base esperado. Estaciones con regla: verde hasta 1x T_base, "
+                "rojo en red_factor x T_base"
+            )
+        self.live_check = QCheckBox("En vivo")
+        self.live_check.setEnabled(bool(self.rules))
+        self.live_check.setChecked(bool(self.rules))
+
+        self.station = QComboBox()
+
+        selection.addWidget(QLabel("Capa:"))
+        selection.addWidget(self.layer)
+        selection.addWidget(QLabel("Modo:"))
+        selection.addWidget(self.mode_combo)
+        selection.addWidget(QLabel("Tiempo base:"))
+        selection.addWidget(self.base_time_spin)
+        selection.addWidget(QLabel("Estación:"))
+        selection.addWidget(self.station)
+        selection.addWidget(self.live_check)
+        layout.addLayout(selection)
+
+        self.status = QLabel("Selecciona un periodo y pulsa Calcular (gris = sin dato).")
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+        self.detail = QLabel()
+        self.detail.setWordWrap(True)
+        layout.addWidget(self.detail)
+        legend = (
+            "Escala: Verde (nominal / <= 1x T_base) → Amarillo (1x T_base / 50% retención) → "
+            "Rojo (>= 2x T_base / 100% retención)."
+        )
+        if self.rules:
+            factors = ", ".join(sorted({f"{rule.red_factor:g}x" for rule in self.rules.values()}))
+            dwell = sum(isinstance(rule, DwellRule) for rule in self.rules.values())
+            legend = (
+                f"{len(self.rules) - dwell} estaciones con regla de espera/transferencia y "
+                f"{dwell} por permanencia de paleta: verde hasta 1x T_base, rojo desde "
+                f"{factors} T_base. Gris: sin dato. Azul: posterior vacía, no disponible. "
+                "Sin color: estación sin regla."
+            )
+        layout.addWidget(QLabel(legend))
+
+        self.scene = QGraphicsScene(self)
+        self.view = QGraphicsView(self.scene)
+        self.view.setDragMode(QGraphicsView.ScrollHandDrag)
+        self.view.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+        layout.addWidget(self.view)
+
+        xlsx_path = pfd_path or os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "plantas", "fuenlabrada", "FUENLABRADA (ES) - PFD 20260114.xlsx",
+        )
+        self.markers = render_xlsx_to_scene(
+            xlsx_path=xlsx_path,
+            scene=self.scene,
+            known_stations=set(STATIONS) | set(self.rules),
+            default_station_color=NO_DATA_GREY,
+        )
+        cells = {}
+        for name, marker in self.markers.items():
+            for item in marker.items:
+                cells.setdefault(id(item), (item, []))[1].append(name)
+        self.cells = list(cells.values())
+        
+        
+        self.layer.currentIndexChanged.connect(self.on_layer_changed)
+        self.station.currentIndexChanged.connect(self.show_detail)
+        self.mode_combo.currentIndexChanged.connect(self.recolor_markers)
+        self.base_time_spin.valueChanged.connect(self.recolor_markers)
+        self.start.dateTimeChanged.connect(self.period_changed)
+        self.end.dateTimeChanged.connect(self.period_changed)
+
+        self.on_layer_changed()
+        self.now_button = now_button
+        zoom_in.clicked.connect(lambda: self.view.scale(1.25, 1.25))
+        zoom_out.clicked.connect(lambda: self.view.scale(0.8, 0.8))
+        fit.clicked.connect(self.fit)
+        QTimer.singleShot(0, self.fit)
+        self.live_check.toggled.connect(self.recolor_markers)
+        # Sin lecturas nuevas el color en vivo debe caducar a "sin dato"
+        self.stale_timer = QTimer(self)
+        self.stale_timer.timeout.connect(self.paint_live)
+        self.stale_timer.start(500)
+        if self.live_check.isChecked():
+            self.recolor_markers()
+
+    def update_live(self, snapshots):
+        self.live = dict(snapshots)
+        self.paint_live()
+
+    def _unruled(self, name):
+        """En plantas con reglas, las estaciones sin regla no se colorean."""
+        return bool(self.rules) and name not in self.rules
+
+    def paint_live(self):
+        if not self.live_check.isChecked():
+            return
+        mode = self.mode_combo.currentData()
+        base_time_s = self.base_time_spin.value()
+        for name, marker in self.markers.items():
+            if self._unruled(name):
+                marker.setBrush(QBrush(Qt.NoBrush))
+                marker.setToolTip(f"{name}: sin regla")
+                continue
+            snapshot, received = self.live.get(name, (None, 0.0))
+            # Margen de un segundo para no parpadear entre dos ciclos
+            if snapshot is None or time.monotonic() - received > snapshot["max_gap_s"] + 1:
+                color, text = NO_DATA_GREY, "sin dato"
+            else:
+                color, text = live_style(snapshot, mode, base_time_s)
+            marker.setBrush(QBrush(color))
+            marker.setToolTip(f"{name}: {text}")
+        self.paint_cells()
+        self.status.setText(
+            f"En vivo | {self.mode_combo.currentText()} | Tiempo base: {base_time_s:.1f} s. "
+            "Pulsa Calcular para consultar un periodo."
+        )
+        self.show_detail()
+
+    def fit(self):
+        self.view.fitInView(self.scene.itemsBoundingRect(), Qt.KeepAspectRatio)
+
+    def on_layer_changed(self):
+        layer = self.layer.currentData()
+        self.station.clear()
+        visible_names = []
+        for name, rule in STATIONS.items():
+            if name not in self.markers:
+                continue
+            visible = (layer == "todas") or (rule.layer == layer)
+            self.markers[name].setVisible(visible)
+            if visible:
+                visible_names.append(name)
+        for name in sorted(visible_names):
+            self.station.addItem(name)
+        self.paint_cells()
+        self.show_detail()
+
+
+    def show_detail(self):
+        name = self.station.currentText()
+        self.detail.setText(self.markers[name].toolTip() if name else "")
+
+    def clear_results(self):
+        self.last_totals = {}
+        for name, marker in self.markers.items():
+            if self._unruled(name):
+                marker.setBrush(QBrush(Qt.NoBrush))
+                marker.setToolTip(f"{name}: sin regla")
+            else:
+                marker.setBrush(QBrush(NO_DATA_GREY))
+                marker.setToolTip(f"{name}: sin datos calculados aún")
+        self.paint_live()
+        self.paint_cells()
+        self.show_detail()
+
+    def paint_cells(self):
+        """Cada celda toma el peor color de las estaciones fusionadas en ella."""
+        for item, names in self.cells:
+            markers = [self.markers[name] for name in names]
+            visible = [marker for marker in markers if marker.isVisible()]
+            item.setVisible(bool(visible))
+            if visible:
+                item.setBrush(max((marker.brush() for marker in visible), key=color_rank))
+                item.setToolTip("\n".join(marker.toolTip() for marker in visible))
+
+    def period_changed(self):
+        self.clear_results()
+        self.status.setText("Periodo modificado; pulsa Calcular.")
+
+    def refresh(self):
+        start = self.start.dateTime().toPython()
+        end = self.end.dateTime().toPython()
+        self.live_check.setChecked(False)
+        self.clear_results()
+        if start >= end:
+            self.status.setText("El inicio debe ser anterior al final.")
+            return
+        self.period_seconds = (end - start).total_seconds()
+        self.button.setEnabled(False)
+        self.now_button.setEnabled(False)
+        self.start.setEnabled(False)
+        self.end.setEnabled(False)
+        self.status.setText("Calculando...")
+        self.thread = QThread(self)
+        self.reader = HeatmapReader(
+            self.db_path,
+            start.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3],
+            end.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3],
+        )
+        self.reader.moveToThread(self.thread)
+        self.thread.started.connect(self.reader.run)
+        self.reader.finished.connect(self.on_result)
+        self.reader.error.connect(self.on_error)
+        self.reader.finished.connect(self.thread.quit)
+        self.reader.error.connect(self.thread.quit)
+        self.thread.finished.connect(self.reader.deleteLater)
+        self.thread.finished.connect(self.thread.deleteLater)
+        self.thread.finished.connect(self.on_finished)
+        self.thread.start()
+
+    @Slot(object)
+    def on_result(self, totals):
+        self.last_totals = totals or {}
+        self.recolor_markers()
+
+    def recolor_markers(self):
+        mode = self.mode_combo.currentData()
+        base_time_s = self.base_time_spin.value()
+        calculated = 0
+
+        if self.live_check.isChecked():
+            self.paint_live()
+            return
+
+        for name, marker in self.markers.items():
+            data = self.last_totals.get(name)
+            rule = self.rules.get(name)
+            if rule:
+                episodes = (data or {}).get("episodes", [])
+                style = dwell_history_style if isinstance(rule, DwellRule) else history_style
+                color, text = style(
+                    episodes, bool(data and data["valid"] > 0), mode, base_time_s, rule.red_factor,
+                )
+                calculated += bool(data)
+                marker.setBrush(QBrush(color))
+                marker.setToolTip(f"{name} | {text} | base: {base_time_s:.1f}s")
+                continue
+            if self._unruled(name):
+                marker.setBrush(QBrush(Qt.NoBrush))
+                marker.setToolTip(f"{name}: sin regla")
+                continue
+            if not data or (data["valid"] <= 0 and data["tx_seconds"] <= 0):
+                marker.setBrush(QBrush(NO_DATA_GREY))
+                marker.setToolTip(f"{name}: sin dato en el periodo")
+                continue
+
+            calculated += 1
+            valid = data["valid"]
+            occupied = data["occupied"]
+            tx_sec = data["tx_seconds"]
+            tx_cnt = data["tx_count"]
+
+            severity = compute_station_severity(
+                mode=mode,
+                base_time_s=base_time_s,
+                valid_seconds=valid,
+                occupied_seconds=occupied,
+                transfer_seconds=tx_sec,
+                transfer_count=tx_cnt,
+            )
+            r, g, b = severity_to_rgb(severity)
+            fill = QColor(r, g, b, 190)
+            marker.setBrush(QBrush(fill))
+
+            occ_pct = (100.0 * occupied / valid) if valid > 0 else 0.0
+            avg_tx = (tx_sec / tx_cnt) if tx_cnt > 0 else tx_sec
+            marker.setToolTip(
+                f"{name} | Severidad: {severity * 100:.0f}% | "
+                f"Ocupación/Retención: {occ_pct:.1f}% ({occupied:.1f}s / {valid:.1f}s) | "
+                f"Transferencia media: {avg_tx:.2f}s ({tx_cnt} ciclos, base: {base_time_s:.1f}s)"
+            )
+
+        if self.last_totals:
+            total = len(self.rules) if self.rules else len(STATIONS)
+            label = "con regla y datos" if self.rules else "con actividad registrada"
+            self.status.setText(
+                f"{calculated} de {total} estaciones {label}. "
+                f"Modo: {self.mode_combo.currentText()} | Tiempo base: {base_time_s:.1f} s."
+            )
+        self.paint_cells()
+        self.show_detail()
+
+    @Slot(str)
+    def on_error(self, message):
+        self.status.setText(f"Error al calcular el mapa: {message}")
+
+    @Slot()
+    def on_finished(self):
+        self.thread = None
+        self.reader = None
+        self.button.setEnabled(True)
+        self.now_button.setEnabled(True)
+        self.start.setEnabled(True)
+        self.end.setEnabled(True)
+
+    def closeEvent(self, event):
+        if self.thread is not None:
+            self.thread.quit()
+            self.thread.wait()
+        event.accept()
+

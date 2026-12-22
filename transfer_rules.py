@@ -1,0 +1,299 @@
+"""Motor de episodios de espera y transferencia definido por el JSON de planta."""
+import json
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class TransferRule:
+    id: str
+    station: str
+    previous: str
+    next: str
+    zone: str
+    version: int = 1
+    zone_fields: tuple = ("AutoOn", "ZoneOK")
+    occupied_states: tuple = (1, 2, 3)
+    discrepancy_states: tuple = (1, 3)
+    empty_states: tuple = (0,)
+    start_sequences: tuple = (800,)
+    active_sequences: tuple = (800, 801)
+    confirm_station: str = "next"
+    confirm_field: str = "Loaded"
+    confirm_values: tuple = (True,)
+    # Para confirmaciones demasiado breves para el sondeo: salir de
+    # active_sequences sin ir a reset_sequences también completa la transferencia.
+    complete_on_exit: bool = False
+    reset_sequences: tuple = (0, 100)
+    red_factor: float = 3.0
+
+    @property
+    def confirm_name(self):
+        return getattr(self, self.confirm_station)
+
+    def inputs(self):
+        """Pares (estación, field) que la regla necesita en cada ciclo rápido."""
+        return (
+            (self.previous, "State"),
+            (self.station, "State"),
+            (self.station, "Sequence1"),
+            (self.next, "State"),
+            (self.next, "RedyToLoad"),
+            (self.confirm_name, self.confirm_field),
+            *((self.zone, field) for field in self.zone_fields),
+        )
+
+    def tracker(self, plc_name):
+        return RuleTracker(plc_name, self)
+
+
+@dataclass(frozen=True)
+class DwellRule:
+    """Permanencia de paleta, para estaciones que no admiten regla de transferencia."""
+    id: str
+    station: str
+    zone: str
+    presence_fields: tuple = ("PalletPresent",)
+    zone_fields: tuple = ("AutoOn", "ZoneOK")
+    version: int = 1
+    red_factor: float = 3.0
+
+    def inputs(self):
+        return (
+            *((self.station, field) for field in self.presence_fields),
+            *((self.zone, field) for field in self.zone_fields),
+        )
+
+    def tracker(self, plc_name):
+        return DwellTracker(plc_name, self)
+
+
+def wait_severity(seconds, base_s, red_factor):
+    """0 hasta el tiempo base, lineal hasta 1 en red_factor veces el tiempo base."""
+    return min(1.0, max(0.0, (seconds - base_s) / (base_s * (red_factor - 1))))
+
+
+def _text(timestamp):
+    return timestamp.isoformat(" ", timespec="milliseconds")
+
+
+class RuleTracker:
+    def __init__(self, plc_name, rule):
+        self.plc_name = plc_name
+        self.rule = rule
+        self.last_ts = None
+        self.open = {}
+        # None significa que la condición anterior no se observó
+        self.previous = {"ocupacion": None, "espera": None, "discrepancia": None}
+        self.previous_sequence = None
+        self.confirm_armed = False
+        self.last_transfer_s = None
+        self.last_transfer_inferred = False
+
+    def update(self, timestamp, read, max_gap_s):
+        """
+        read(estación, field) devuelve el valor de este ciclo o None.
+        Devuelve (filas de episodios a guardar, estado en vivo).
+        """
+        rule = self.rule
+        if self.last_ts is not None and timestamp <= self.last_ts:
+            return [], None
+        rows = []
+        if self.last_ts is not None and (timestamp - self.last_ts).total_seconds() > max_gap_s:
+            self._interrupt(rows, "hueco")
+
+        mode = self._zone_mode(read)
+
+        known_states = rule.occupied_states + rule.empty_states
+
+        def state_of(station):
+            value = read(station, "State")
+            return value if value in known_states else None
+
+        previous = state_of(rule.previous)
+        current = state_of(rule.station)
+        following = state_of(rule.next)
+        ready = read(rule.next, "RedyToLoad")
+        occupied = None if mode or current is None else current in rule.occupied_states
+        discrepancy = None if mode or current is None else current in rule.discrepancy_states
+        waiting = None
+        status = mode or "sin_dato"
+        if not mode and None not in (previous, current, following, ready):
+            blocked = (previous in rule.occupied_states and current in rule.occupied_states
+                       and following in rule.empty_states)
+            waiting = blocked and bool(ready)
+            status = "espera" if waiting else "vacia_no_disponible" if blocked else "sin_condicion"
+
+        for kind, condition in (("ocupacion", occupied), ("espera", waiting),
+                                ("discrepancia", discrepancy)):
+            self._condition(rows, kind, condition, timestamp, current, mode or "sin_dato")
+        transfer_status = self._transfer(rows, timestamp, read, mode)
+        self.last_ts = timestamp
+
+        open_wait = self.open.get("espera")
+        open_transfer = self.open.get("transferencia")
+        snapshot = {
+            "station": rule.station,
+            "status": status,
+            "state": current,
+            "wait_s": open_wait["duration_s"] if open_wait else None,
+            "transfer_status": transfer_status,
+            "transfer_s": open_transfer["duration_s"] if open_transfer else None,
+            "last_transfer_s": self.last_transfer_s,
+            "last_transfer_inferred": self.last_transfer_inferred,
+            "red_factor": rule.red_factor,
+            "max_gap_s": max_gap_s,
+        }
+        return rows, snapshot
+
+    def _zone_mode(self, read):
+        """None si la zona está en el modo exigido; si no, el motivo de exclusión."""
+        values = [read(self.rule.zone, field) for field in self.rule.zone_fields]
+        if any(value is None for value in values):
+            return "sin_dato"
+        return None if all(values) else "fuera_auto"
+
+    def _new_episode(self, kind, timestamp, start_known):
+        return {
+            "plc": self.plc_name, "rule_id": self.rule.id, "rule_version": self.rule.version,
+            "station": self.rule.station, "kind": kind, "start_ts": _text(timestamp),
+            "start": timestamp, "end_ts": _text(timestamp), "duration_s": 0.0,
+            "start_known": int(start_known), "status": "abierto", "close_reason": None,
+            "states": {},
+        }
+
+    @staticmethod
+    def _extend(episode, timestamp):
+        episode["end_ts"] = _text(timestamp)
+        episode["duration_s"] = (timestamp - episode["start"]).total_seconds()
+
+    @staticmethod
+    def _row(episode):
+        row = {key: value for key, value in episode.items()
+               if key not in ("start", "states", "last_state")}
+        row["state_seconds"] = json.dumps(episode["states"])
+        return row
+
+    def _close(self, rows, kind, status, reason=None):
+        episode = self.open.pop(kind)
+        episode["status"] = status
+        episode["close_reason"] = reason
+        rows.append(self._row(episode))
+        return episode
+
+    def _interrupt(self, rows, reason):
+        for kind in list(self.open):
+            self._close(rows, kind, "incompleto" if kind == "transferencia" else "interrumpido", reason)
+        self.previous = dict.fromkeys(self.previous)
+        self.previous_sequence = None
+
+    def _condition(self, rows, kind, condition, timestamp, state, unknown_reason):
+        episode = self.open.get(kind)
+        if condition is None:
+            # El tiempo termina en la última muestra válida: no se extrapola
+            if episode:
+                self._close(rows, kind, "interrumpido", unknown_reason)
+        else:
+            if episode:
+                seconds = (timestamp - self.last_ts).total_seconds()
+                key = str(episode["last_state"])
+                episode["states"][key] = episode["states"].get(key, 0.0) + seconds
+                self._extend(episode, timestamp)
+            elif condition:
+                episode = self.open[kind] = self._new_episode(
+                    kind, timestamp, self.previous[kind] is False,
+                )
+            if condition:
+                episode["last_state"] = state
+                rows.append(self._row(episode))
+            elif episode:
+                self._close(rows, kind, "completo" if episode["start_known"] else "parcial")
+        self.previous[kind] = condition
+
+    def _complete(self, rows, inferred_reason=None):
+        """inferred_reason es None cuando se ha observado la señal de confirmación."""
+        episode = self.open["transferencia"]
+        if not episode["start_known"]:
+            self._close(rows, "transferencia", "incompleto", "inicio_no_observado")
+            return
+        self.last_transfer_s = episode["duration_s"]
+        self.last_transfer_inferred = inferred_reason is not None
+        self._close(rows, "transferencia", "completo", inferred_reason)
+
+    def _transfer(self, rows, timestamp, read, mode):
+        rule = self.rule
+        sequence = read(rule.station, "Sequence1")
+        confirm = read(rule.confirm_name, rule.confirm_field)
+        episode = self.open.get("transferencia")
+        if mode or sequence is None or confirm is None:
+            reason = mode or "sin_dato"
+            if episode:
+                self._close(rows, "transferencia", "incompleto", reason)
+            self.previous_sequence = None
+            return reason
+
+        active = sequence in rule.active_sequences
+        confirmed = confirm in rule.confirm_values
+        if episode:
+            self._extend(episode, timestamp)
+            if confirmed and self.confirm_armed:
+                self._complete(rows)
+            elif not active:
+                if not rule.complete_on_exit:
+                    self._close(rows, "transferencia", "incompleto", "sin_confirmacion")
+                elif sequence in rule.reset_sequences:
+                    self._close(rows, "transferencia", "incompleto", "reinicio")
+                else:
+                    supported = read(rule.next, "State") in rule.occupied_states
+                    self._complete(
+                        rows, "por_secuencia" if supported else "por_secuencia_sin_apoyo")
+            else:
+                self.confirm_armed = self.confirm_armed or not confirmed
+                rows.append(self._row(episode))
+        elif active and self.previous_sequence not in rule.active_sequences:
+            start_known = self.previous_sequence is not None and sequence in rule.start_sequences
+            episode = self.open["transferencia"] = self._new_episode(
+                "transferencia", timestamp, start_known,
+            )
+            # Una confirmación ya activa al empezar no confirma esta transferencia
+            self.confirm_armed = not confirmed
+            rows.append(self._row(episode))
+        self.previous_sequence = sequence
+        return "en_curso" if "transferencia" in self.open else "sin_transferencia"
+
+
+class DwellTracker(RuleTracker):
+    """Mide cuánto permanece una paleta: cualquiera de las señales de presencia activa."""
+
+    def __init__(self, plc_name, rule):
+        super().__init__(plc_name, rule)
+        self.previous = {"permanencia": None}
+
+    def update(self, timestamp, read, max_gap_s):
+        rule = self.rule
+        if self.last_ts is not None and timestamp <= self.last_ts:
+            return [], None
+        rows = []
+        if self.last_ts is not None and (timestamp - self.last_ts).total_seconds() > max_gap_s:
+            self._interrupt(rows, "hueco")
+
+        mode = self._zone_mode(read)
+        present = [read(rule.station, field) for field in rule.presence_fields]
+        occupied = None
+        if not mode:
+            if any(present):
+                occupied = True
+            elif all(value is not None for value in present):
+                occupied = False
+        self._condition(rows, "permanencia", occupied, timestamp, "ocupada", mode or "sin_dato")
+        self.last_ts = timestamp
+
+        episode = self.open.get("permanencia")
+        status = mode or {True: "ocupada", False: "libre", None: "sin_dato"}[occupied]
+        return rows, {
+            "station": rule.station,
+            "kind": "permanencia",
+            "status": status,
+            "dwell_s": episode["duration_s"] if episode else None,
+            "red_factor": rule.red_factor,
+            "max_gap_s": max_gap_s,
+        }

@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- SIMULACION AISLADA: no importar en produccion; usa los mismos nombres de tags que la planta.
+     Sim_Case en MainProgram:
+       0 a 4 -> ocupacion/retencion creciente en L1_KL2_CC2 (con AUTO_RUN=1)
+       5     -> retencion solo con AUTO_RUN=0 (debe ignorarse en el mapa)
+       6     -> transferencia lenta / reintento atasco 800->801 (15s) en L1_KL2_CC2
+     Cada fase dura 5 segundos (ciclo completo = 14 fases = 70s). -->
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="33.17" TargetName="SIM_HEATMAP_FULL" TargetType="Routine" TargetSubType="RLL" ContainsContext="true" ExportDate="Tue Dec 22 07:21:00 2026" ExportOptions="References NoRawData L5KData DecoratedData Context Dependencies ForceProtectedEncoding AllProjDocTrans">
+  <Controller Use="Context" Name="SIM_TEST_ONLY">
+    <DataTypes Use="Context">
+      <DataType Name="SIM_Fault" Family="NoFamily" Class="User">
+        <Members>
+          <Member Name="Storage" DataType="SINT" Dimension="0" Hidden="true" ExternalAccess="Read/Write" Radix="Decimal" />
+          <Member Name="Fault_Active" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Storage" BitNumber="0" />
+        </Members>
+      </DataType>
+      <DataType Name="SIM_Equipment" Family="NoFamily" Class="User">
+        <Members>
+          <Member Name="SEQ1" DataType="DINT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" />
+          <Member Name="STATE" DataType="DINT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" />
+          <Member Name="Bits" DataType="SINT" Dimension="0" Hidden="true" ExternalAccess="Read/Write" Radix="Decimal" />
+          <Member Name="READY2LOAD" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Bits" BitNumber="0" />
+          <Member Name="LOADED" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Bits" BitNumber="1" />
+          <Member Name="UNLOADING" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Bits" BitNumber="2" />
+          <Member Name="UNLOADED" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Bits" BitNumber="3" />
+          <Member Name="READY2UNLOAD" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Bits" BitNumber="4" />
+          <Member Name="FLT" DataType="SIM_Fault" Dimension="0" Hidden="false" ExternalAccess="Read/Write" />
+        </Members>
+      </DataType>
+      <DataType Name="SIM_Zone" Family="NoFamily" Class="User">
+        <Members>
+          <Member Name="Storage" DataType="SINT" Dimension="0" Hidden="true" ExternalAccess="Read/Write" Radix="Decimal" />
+          <Member Name="AUTO_ON" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Storage" BitNumber="0" />
+          <Member Name="AUTO_RUN" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Storage" BitNumber="1" />
+          <Member Name="MANUAL_ON" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Storage" BitNumber="2" />
+          <Member Name="ZONE_OK" DataType="BIT" Dimension="0" Hidden="false" ExternalAccess="Read/Write" Radix="Decimal" Target="Storage" BitNumber="3" />
+          <Member Name="FLT" DataType="SIM_Fault" Dimension="0" Hidden="false" ExternalAccess="Read/Write" />
+        </Members>
+      </DataType>
+    </DataTypes>
+    <Tags Use="Context">
+      <Tag Name="L1_AI0_NR1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_AI2_NR1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_CC1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_CC1S1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_CC1S2" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_CC2" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_CC3" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_CC4S1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_CC4S2" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_CC4S3" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_CT1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_CT2" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_RC1S1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_RC1S2" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_PL2_ST1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_PL3_ST1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_PL4_S20" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_PS_S20" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_RL0_NR1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_SI_CT1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_SI_SC1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_SI_SC2" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_SI_SC3" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_SI_SC4" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_SI_SC5" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_SI_SC6" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L2_PS_S20" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L2_SI_CT1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L2_SI_SC1" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L2_SI_SC2" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L2_SI_SC3" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L2_SI_SC4" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L2_SI_SC5" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L2_SI_SC6" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_AI0_ZONE" TagType="Base" DataType="SIM_Zone" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_AI2_ZONE" TagType="Base" DataType="SIM_Zone" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_KL2_ZONE" TagType="Base" DataType="SIM_Zone" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_PL2_ZONE" TagType="Base" DataType="SIM_Zone" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_PL3_ZONE" TagType="Base" DataType="SIM_Zone" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_PL4_ZONE" TagType="Base" DataType="SIM_Zone" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_PS_ZONE" TagType="Base" DataType="SIM_Zone" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_RL0_ZONE" TagType="Base" DataType="SIM_Zone" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L1_SI_ZONE" TagType="Base" DataType="SIM_Zone" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L2_PS_ZONE" TagType="Base" DataType="SIM_Zone" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+      <Tag Name="L2_SI_ZONE" TagType="Base" DataType="SIM_Zone" Constant="false" ExternalAccess="Read/Write" Class="Standard"/>
+    </Tags>
+    <Programs Use="Context">
+      <Program Use="Context" Name="MainProgram">
+        <Tags Use="Context">
+          <Tag Name="Sim_Timer" TagType="Base" DataType="TIMER" Constant="false" ExternalAccess="None"/>
+          <Tag Name="Sim_Phase" TagType="Base" DataType="DINT" Radix="Decimal" Constant="false" ExternalAccess="None"/>
+          <Tag Name="Sim_Normal" TagType="Base" DataType="DINT" Radix="Decimal" Constant="false" ExternalAccess="None"/>
+          <Tag Name="Sim_Noria" TagType="Base" DataType="DINT" Radix="Decimal" Constant="false" ExternalAccess="None"/>
+          <Tag Name="Sim_S20" TagType="Base" DataType="DINT" Radix="Decimal" Constant="false" ExternalAccess="None"/>
+          <Tag Name="Sim_Stop" TagType="Base" DataType="DINT" Radix="Decimal" Constant="false" ExternalAccess="None"/>
+          <Tag Name="Sim_SI1" TagType="Base" DataType="DINT" Radix="Decimal" Constant="false" ExternalAccess="None"/>
+          <Tag Name="Sim_Case" TagType="Base" DataType="DINT" Radix="Decimal" Constant="false" ExternalAccess="Read/Write"/>
+          <Tag Name="Sim_CC2" TagType="Base" DataType="DINT" Radix="Decimal" Constant="false" ExternalAccess="None"/>
+          <Tag Name="Sub_Seq" TagType="Base" DataType="DINT" Radix="Decimal" Constant="false" ExternalAccess="None"/>
+          <Tag Name="Sub_Eq" TagType="Base" DataType="SIM_Equipment" Constant="false" ExternalAccess="None"/>
+        </Tags>
+        <Routines Use="Context">
+          <Routine Use="Context" Name="SIM_MAP_SUB" Type="RLL">
+            <RLLContent>
+              <Rung Number="0" Type="N"><Text><![CDATA[SBR(Sub_Seq,Sub_Eq);]]></Text></Rung>
+              <Rung Number="1" Type="N"><Text><![CDATA[MOV(Sub_Seq,Sub_Eq.SEQ1);]]></Text></Rung>
+              <Rung Number="2" Type="N"><Text><![CDATA[[EQU(Sub_Seq,200) ,EQU(Sub_Seq,900) ]MOV(0,Sub_Eq.STATE);]]></Text></Rung>
+              <Rung Number="3" Type="N"><Text><![CDATA[GEQ(Sub_Seq,300)LES(Sub_Seq,900)MOV(2,Sub_Eq.STATE);]]></Text></Rung>
+              <Rung Number="4" Type="N"><Text><![CDATA[EQU(Sub_Seq,200)OTE(Sub_Eq.READY2LOAD);]]></Text></Rung>
+              <Rung Number="5" Type="N"><Text><![CDATA[GEQ(Sub_Seq,500)LEQ(Sub_Seq,701)OTE(Sub_Eq.LOADED);]]></Text></Rung>
+              <Rung Number="6" Type="N"><Text><![CDATA[GEQ(Sub_Seq,700)LEQ(Sub_Seq,701)OTE(Sub_Eq.READY2UNLOAD);]]></Text></Rung>
+              <Rung Number="7" Type="N"><Text><![CDATA[GEQ(Sub_Seq,800)LEQ(Sub_Seq,810)OTE(Sub_Eq.UNLOADING);]]></Text></Rung>
+              <Rung Number="8" Type="N"><Text><![CDATA[EQU(Sub_Seq,900)OTE(Sub_Eq.UNLOADED);]]></Text></Rung>
+              <Rung Number="9" Type="N"><Text><![CDATA[EQU(Sub_Seq,801)OTE(Sub_Eq.FLT.Fault_Active);]]></Text></Rung>
+              <Rung Number="10" Type="N"><Text><![CDATA[RET(Sub_Eq);]]></Text></Rung>
+            </RLLContent>
+          </Routine>
+
+          <Routine Use="Target" Name="SIM_HEATMAP_FULL" Type="RLL">
+            <RLLContent>
+              <Rung Number="0" Type="N"><Text><![CDATA[XIO(Sim_Timer.DN)TON(Sim_Timer,5000,0);]]></Text></Rung>
+              <Rung Number="1" Type="N"><Text><![CDATA[XIC(Sim_Timer.DN)ADD(Sim_Phase,1,Sim_Phase);]]></Text></Rung>
+              <Rung Number="2" Type="N"><Text><![CDATA[GEQ(Sim_Phase,14)MOV(0,Sim_Phase);]]></Text></Rung>
+              <Rung Number="3" Type="N"><Text><![CDATA[EQU(Sim_Phase,0)MOV(200,Sim_Normal);]]></Text></Rung>
+              <Rung Number="4" Type="N"><Text><![CDATA[EQU(Sim_Phase,1)MOV(300,Sim_Normal);]]></Text></Rung>
+              <Rung Number="5" Type="N"><Text><![CDATA[EQU(Sim_Phase,2)MOV(500,Sim_Normal);]]></Text></Rung>
+              <Rung Number="6" Type="N"><Text><![CDATA[EQU(Sim_Phase,3)MOV(700,Sim_Normal);]]></Text></Rung>
+              <Rung Number="7" Type="N"><Text><![CDATA[EQU(Sim_Phase,4)MOV(800,Sim_Normal);]]></Text></Rung>
+              <Rung Number="8" Type="N"><Text><![CDATA[EQU(Sim_Phase,5)MOV(900,Sim_Normal);]]></Text></Rung>
+              <Rung Number="9" Type="N"><Text><![CDATA[GEQ(Sim_Phase,6)MOV(200,Sim_Normal);]]></Text></Rung>
+              <Rung Number="10" Type="N"><Text><![CDATA[EQU(Sim_Phase,0)MOV(200,Sim_Noria);]]></Text></Rung>
+              <Rung Number="11" Type="N"><Text><![CDATA[EQU(Sim_Phase,1)MOV(300,Sim_Noria);]]></Text></Rung>
+              <Rung Number="12" Type="N"><Text><![CDATA[GEQ(Sim_Phase,2)LEQ(Sim_Phase,3)MOV(500,Sim_Noria);]]></Text></Rung>
+              <Rung Number="13" Type="N"><Text><![CDATA[GEQ(Sim_Phase,4)LEQ(Sim_Phase,5)MOV(600,Sim_Noria);]]></Text></Rung>
+              <Rung Number="14" Type="N"><Text><![CDATA[EQU(Sim_Phase,6)MOV(900,Sim_Noria);]]></Text></Rung>
+              <Rung Number="15" Type="N"><Text><![CDATA[GEQ(Sim_Phase,7)MOV(200,Sim_Noria);]]></Text></Rung>
+              <Rung Number="16" Type="N"><Text><![CDATA[EQU(Sim_Phase,0)MOV(200,Sim_S20);]]></Text></Rung>
+              <Rung Number="17" Type="N"><Text><![CDATA[GEQ(Sim_Phase,1)LEQ(Sim_Phase,2)MOV(300,Sim_S20);]]></Text></Rung>
+              <Rung Number="18" Type="N"><Text><![CDATA[GEQ(Sim_Phase,3)LEQ(Sim_Phase,5)MOV(500,Sim_S20);]]></Text></Rung>
+              <Rung Number="19" Type="N"><Text><![CDATA[EQU(Sim_Phase,6)MOV(700,Sim_S20);]]></Text></Rung>
+              <Rung Number="20" Type="N"><Text><![CDATA[GEQ(Sim_Phase,7)LEQ(Sim_Phase,8)MOV(800,Sim_S20);]]></Text></Rung>
+              <Rung Number="21" Type="N"><Text><![CDATA[EQU(Sim_Phase,9)MOV(900,Sim_S20);]]></Text></Rung>
+              <Rung Number="22" Type="N"><Text><![CDATA[GEQ(Sim_Phase,10)MOV(200,Sim_S20);]]></Text></Rung>
+              <Rung Number="23" Type="N"><Text><![CDATA[EQU(Sim_Phase,0)MOV(200,Sim_Stop);]]></Text></Rung>
+              <Rung Number="24" Type="N"><Text><![CDATA[EQU(Sim_Phase,1)MOV(300,Sim_Stop);]]></Text></Rung>
+              <Rung Number="25" Type="N"><Text><![CDATA[GEQ(Sim_Phase,2)LEQ(Sim_Phase,3)MOV(500,Sim_Stop);]]></Text></Rung>
+              <Rung Number="26" Type="N"><Text><![CDATA[EQU(Sim_Phase,4)MOV(700,Sim_Stop);]]></Text></Rung>
+              <Rung Number="27" Type="N"><Text><![CDATA[EQU(Sim_Phase,5)MOV(800,Sim_Stop);]]></Text></Rung>
+              <Rung Number="28" Type="N"><Text><![CDATA[EQU(Sim_Phase,6)MOV(801,Sim_Stop);]]></Text></Rung>
+              <Rung Number="29" Type="N"><Text><![CDATA[EQU(Sim_Phase,7)MOV(900,Sim_Stop);]]></Text></Rung>
+              <Rung Number="30" Type="N"><Text><![CDATA[GEQ(Sim_Phase,8)MOV(200,Sim_Stop);]]></Text></Rung>
+              <Rung Number="31" Type="N"><Text><![CDATA[LEQ(Sim_Phase,1)MOV(200,Sim_SI1);]]></Text></Rung>
+              <Rung Number="32" Type="N"><Text><![CDATA[GEQ(Sim_Phase,2)LEQ(Sim_Phase,3)MOV(700,Sim_SI1);]]></Text></Rung>
+              <Rung Number="33" Type="N"><Text><![CDATA[GEQ(Sim_Phase,4)LEQ(Sim_Phase,5)MOV(800,Sim_SI1);]]></Text></Rung>
+              <Rung Number="34" Type="N"><Text><![CDATA[EQU(Sim_Phase,6)MOV(900,Sim_SI1);]]></Text></Rung>
+              <Rung Number="35" Type="N"><Text><![CDATA[GEQ(Sim_Phase,7)MOV(200,Sim_SI1);]]></Text></Rung>
+              <Rung Number="36" Type="N"><Text><![CDATA[MOV(200,Sim_CC2);]]></Text></Rung>
+              <Rung Number="37" Type="N"><Text><![CDATA[EQU(Sim_Phase,1)MOV(300,Sim_CC2);]]></Text></Rung>
+              <Rung Number="38" Type="N"><Text><![CDATA[EQU(Sim_Phase,2)LES(Sim_Case,4)MOV(500,Sim_CC2);]]></Text></Rung>
+              <Rung Number="39" Type="N"><Text><![CDATA[EQU(Sim_Phase,2)EQU(Sim_Case,4)MOV(700,Sim_CC2);]]></Text></Rung>
+              <Rung Number="40" Type="N"><Text><![CDATA[EQU(Sim_Phase,3)LES(Sim_Case,5)MOV(700,Sim_CC2);]]></Text></Rung>
+              <Rung Number="41" Type="N"><Text><![CDATA[EQU(Sim_Phase,4)EQU(Sim_Case,0)MOV(800,Sim_CC2);]]></Text></Rung>
+              <Rung Number="42" Type="N"><Text><![CDATA[EQU(Sim_Phase,4)GEQ(Sim_Case,1)LES(Sim_Case,5)MOV(700,Sim_CC2);]]></Text></Rung>
+              <Rung Number="43" Type="N"><Text><![CDATA[EQU(Sim_Phase,5)EQU(Sim_Case,0)MOV(900,Sim_CC2);]]></Text></Rung>
+              <Rung Number="44" Type="N"><Text><![CDATA[EQU(Sim_Phase,5)EQU(Sim_Case,1)MOV(800,Sim_CC2);]]></Text></Rung>
+              <Rung Number="45" Type="N"><Text><![CDATA[EQU(Sim_Phase,5)GEQ(Sim_Case,2)LES(Sim_Case,5)MOV(700,Sim_CC2);]]></Text></Rung>
+              <Rung Number="46" Type="N"><Text><![CDATA[EQU(Sim_Phase,6)EQU(Sim_Case,1)MOV(900,Sim_CC2);]]></Text></Rung>
+              <Rung Number="47" Type="N"><Text><![CDATA[EQU(Sim_Phase,6)EQU(Sim_Case,2)MOV(800,Sim_CC2);]]></Text></Rung>
+              <Rung Number="48" Type="N"><Text><![CDATA[EQU(Sim_Phase,6)GEQ(Sim_Case,3)LES(Sim_Case,5)MOV(700,Sim_CC2);]]></Text></Rung>
+              <Rung Number="49" Type="N"><Text><![CDATA[EQU(Sim_Phase,7)EQU(Sim_Case,2)MOV(900,Sim_CC2);]]></Text></Rung>
+              <Rung Number="50" Type="N"><Text><![CDATA[EQU(Sim_Phase,7)EQU(Sim_Case,3)MOV(800,Sim_CC2);]]></Text></Rung>
+              <Rung Number="51" Type="N"><Text><![CDATA[EQU(Sim_Phase,7)EQU(Sim_Case,4)MOV(700,Sim_CC2);]]></Text></Rung>
+              <Rung Number="52" Type="N"><Text><![CDATA[EQU(Sim_Phase,8)EQU(Sim_Case,3)MOV(900,Sim_CC2);]]></Text></Rung>
+              <Rung Number="53" Type="N"><Text><![CDATA[EQU(Sim_Phase,8)EQU(Sim_Case,4)MOV(800,Sim_CC2);]]></Text></Rung>
+              <Rung Number="54" Type="N"><Text><![CDATA[EQU(Sim_Phase,9)EQU(Sim_Case,4)MOV(900,Sim_CC2);]]></Text></Rung>
+              <Rung Number="55" Type="N"><Text><![CDATA[GEQ(Sim_Phase,10)LEQ(Sim_Phase,12)EQU(Sim_Case,5)MOV(700,Sim_CC2);]]></Text></Rung>
+              <Rung Number="56" Type="N"><Text><![CDATA[EQU(Sim_Phase,3)EQU(Sim_Case,6)MOV(800,Sim_CC2);]]></Text></Rung>
+              <Rung Number="57" Type="N"><Text><![CDATA[GEQ(Sim_Phase,4)LEQ(Sim_Phase,5)EQU(Sim_Case,6)MOV(801,Sim_CC2);]]></Text></Rung>
+              <Rung Number="58" Type="N"><Text><![CDATA[EQU(Sim_Phase,6)EQU(Sim_Case,6)MOV(900,Sim_CC2);]]></Text></Rung>
+              <Rung Number="59" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Noria,L1_AI0_NR1,L1_AI0_NR1);]]></Text></Rung>
+              <Rung Number="60" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Noria,L1_AI2_NR1,L1_AI2_NR1);]]></Text></Rung>
+              <Rung Number="61" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_KL2_CC1,L1_KL2_CC1);]]></Text></Rung>
+              <Rung Number="62" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Stop,L1_KL2_CC1S1,L1_KL2_CC1S1);]]></Text></Rung>
+              <Rung Number="63" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Stop,L1_KL2_CC1S2,L1_KL2_CC1S2);]]></Text></Rung>
+              <Rung Number="64" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_CC2,L1_KL2_CC2,L1_KL2_CC2);]]></Text></Rung>
+              <Rung Number="65" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_KL2_CC3,L1_KL2_CC3);]]></Text></Rung>
+              <Rung Number="66" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Stop,L1_KL2_CC4S1,L1_KL2_CC4S1);]]></Text></Rung>
+              <Rung Number="67" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Stop,L1_KL2_CC4S2,L1_KL2_CC4S2);]]></Text></Rung>
+              <Rung Number="68" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Stop,L1_KL2_CC4S3,L1_KL2_CC4S3);]]></Text></Rung>
+              <Rung Number="69" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_KL2_CT1,L1_KL2_CT1);]]></Text></Rung>
+              <Rung Number="70" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_KL2_CT2,L1_KL2_CT2);]]></Text></Rung>
+              <Rung Number="71" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Stop,L1_KL2_RC1S1,L1_KL2_RC1S1);]]></Text></Rung>
+              <Rung Number="72" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Stop,L1_KL2_RC1S2,L1_KL2_RC1S2);]]></Text></Rung>
+              <Rung Number="73" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_PL2_ST1,L1_PL2_ST1);]]></Text></Rung>
+              <Rung Number="74" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_PL3_ST1,L1_PL3_ST1);]]></Text></Rung>
+              <Rung Number="75" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_PL4_S20,L1_PL4_S20);]]></Text></Rung>
+              <Rung Number="76" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_S20,L1_PS_S20,L1_PS_S20);]]></Text></Rung>
+              <Rung Number="77" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Noria,L1_RL0_NR1,L1_RL0_NR1);]]></Text></Rung>
+              <Rung Number="78" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_SI_CT1,L1_SI_CT1);]]></Text></Rung>
+              <Rung Number="79" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_SI1,L1_SI_SC1,L1_SI_SC1);]]></Text></Rung>
+              <Rung Number="80" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_SI_SC2,L1_SI_SC2);]]></Text></Rung>
+              <Rung Number="81" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_SI_SC3,L1_SI_SC3);]]></Text></Rung>
+              <Rung Number="82" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_SI_SC4,L1_SI_SC4);]]></Text></Rung>
+              <Rung Number="83" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_SI_SC5,L1_SI_SC5);]]></Text></Rung>
+              <Rung Number="84" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L1_SI_SC6,L1_SI_SC6);]]></Text></Rung>
+              <Rung Number="85" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_S20,L2_PS_S20,L2_PS_S20);]]></Text></Rung>
+              <Rung Number="86" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L2_SI_CT1,L2_SI_CT1);]]></Text></Rung>
+              <Rung Number="87" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_SI1,L2_SI_SC1,L2_SI_SC1);]]></Text></Rung>
+              <Rung Number="88" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L2_SI_SC2,L2_SI_SC2);]]></Text></Rung>
+              <Rung Number="89" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L2_SI_SC3,L2_SI_SC3);]]></Text></Rung>
+              <Rung Number="90" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L2_SI_SC4,L2_SI_SC4);]]></Text></Rung>
+              <Rung Number="91" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L2_SI_SC5,L2_SI_SC5);]]></Text></Rung>
+              <Rung Number="92" Type="N"><Text><![CDATA[JSR(SIM_MAP_SUB,2,Sim_Normal,L2_SI_SC6,L2_SI_SC6);]]></Text></Rung>
+              <Rung Number="93" Type="N"><Text><![CDATA[NEQ(Sim_Phase,12)OTE(L1_AI0_ZONE.AUTO_ON)OTE(L1_AI2_ZONE.AUTO_ON)OTE(L1_KL2_ZONE.AUTO_ON)OTE(L1_PL2_ZONE.AUTO_ON)OTE(L1_PL3_ZONE.AUTO_ON)OTE(L1_PL4_ZONE.AUTO_ON)OTE(L1_PS_ZONE.AUTO_ON)OTE(L1_RL0_ZONE.AUTO_ON)OTE(L1_SI_ZONE.AUTO_ON)OTE(L2_PS_ZONE.AUTO_ON)OTE(L2_SI_ZONE.AUTO_ON);]]></Text></Rung>
+              <Rung Number="94" Type="N"><Text><![CDATA[LES(Sim_Phase,10)OTE(L1_AI0_ZONE.AUTO_RUN)OTE(L1_AI2_ZONE.AUTO_RUN)OTE(L1_KL2_ZONE.AUTO_RUN)OTE(L1_PL2_ZONE.AUTO_RUN)OTE(L1_PL3_ZONE.AUTO_RUN)OTE(L1_PL4_ZONE.AUTO_RUN)OTE(L1_PS_ZONE.AUTO_RUN)OTE(L1_RL0_ZONE.AUTO_RUN)OTE(L1_SI_ZONE.AUTO_RUN)OTE(L2_PS_ZONE.AUTO_RUN)OTE(L2_SI_ZONE.AUTO_RUN);]]></Text></Rung>
+              <Rung Number="95" Type="N"><Text><![CDATA[EQU(Sim_Phase,12)OTE(L1_AI0_ZONE.MANUAL_ON)OTE(L1_AI2_ZONE.MANUAL_ON)OTE(L1_KL2_ZONE.MANUAL_ON)OTE(L1_PL2_ZONE.MANUAL_ON)OTE(L1_PL3_ZONE.MANUAL_ON)OTE(L1_PL4_ZONE.MANUAL_ON)OTE(L1_PS_ZONE.MANUAL_ON)OTE(L1_RL0_ZONE.MANUAL_ON)OTE(L1_SI_ZONE.MANUAL_ON)OTE(L2_PS_ZONE.MANUAL_ON)OTE(L2_SI_ZONE.MANUAL_ON);]]></Text></Rung>
+              <Rung Number="96" Type="N"><Text><![CDATA[NEQ(Sim_Phase,13)OTE(L1_AI0_ZONE.ZONE_OK)OTE(L1_AI2_ZONE.ZONE_OK)OTE(L1_KL2_ZONE.ZONE_OK)OTE(L1_PL2_ZONE.ZONE_OK)OTE(L1_PL3_ZONE.ZONE_OK)OTE(L1_PL4_ZONE.ZONE_OK)OTE(L1_PS_ZONE.ZONE_OK)OTE(L1_RL0_ZONE.ZONE_OK)OTE(L1_SI_ZONE.ZONE_OK)OTE(L2_PS_ZONE.ZONE_OK)OTE(L2_SI_ZONE.ZONE_OK);]]></Text></Rung>
+              <Rung Number="97" Type="N"><Text><![CDATA[EQU(Sim_Phase,13)OTE(L1_AI0_ZONE.FLT.Fault_Active)OTE(L1_AI2_ZONE.FLT.Fault_Active)OTE(L1_KL2_ZONE.FLT.Fault_Active)OTE(L1_PL2_ZONE.FLT.Fault_Active)OTE(L1_PL3_ZONE.FLT.Fault_Active)OTE(L1_PL4_ZONE.FLT.Fault_Active)OTE(L1_PS_ZONE.FLT.Fault_Active)OTE(L1_RL0_ZONE.FLT.Fault_Active)OTE(L1_SI_ZONE.FLT.Fault_Active)OTE(L2_PS_ZONE.FLT.Fault_Active)OTE(L2_SI_ZONE.FLT.Fault_Active);]]></Text></Rung>
+            </RLLContent>
+          </Routine>
+        </Routines>
+      </Program>
+    </Programs>
+  </Controller>
+</RSLogix5000Content>
