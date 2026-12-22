@@ -12,7 +12,7 @@
     {
       "name": "PLC_FUENLABRADA",
       "enabled": true,
-      "ip": "10.24.146.53",
+      "ip": "10.21.16.68",
       "slot": 0,
       "timeout_ms": 1000,
       "map_file": "mapa.json",
