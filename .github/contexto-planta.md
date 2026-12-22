@@ -25,8 +25,9 @@ para evitar mezclar configuraciones, planos o bases de datos entre fábricas:
 - `tmp_l5x/<planta>/`: carpeta temporal (excluida de Git) donde
   `herramientas/limpiar_l5x.py` extrae `aois.xml`, `tags.xml` y `programs.xml`
   sin hardware ni históricos para no saturar la ventana de contexto.
-- `herramientas/`: `nueva_planta.py` (alta de carpeta), `limpiar_l5x.py` y
-  `analizar_planta.py` (propuesta de reglas e informe).
+- `herramientas/`: `nueva_planta.py` (alta de carpeta), `limpiar_l5x.py`,
+  `analizar_planta.py` (propuesta de reglas e informe) y
+  `generar_simulador.py` (rutina de prueba desde las reglas de la planta).
 
 Los agentes deben operar siempre sobre la carpeta `plantas/<planta>/`
 indicada por el usuario sin alterar archivos ni bases de datos de otras

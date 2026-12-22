@@ -180,7 +180,9 @@ CONFIGURACIÓN POR PLANTA Y PILOTO DE REGLAS (FUENLABRADA):
 - El motor no contiene nombres de PLC, estaciones ni planos. Una planta nueva
   se crea con `python herramientas/nueva_planta.py <planta>` y sus reglas se
   proponen con `python herramientas/analizar_planta.py <planta>` (ver
-  `--comparar` para revisar cambios de versión del programa). Las estaciones
+  `--comparar` para revisar cambios de versión del programa). La simulación de
+  pruebas se genera con `python herramientas/generar_simulador.py <planta>`
+  (solo para un PLC aislado). Las estaciones
   del cálculo antiguo están en `mapa.json`, enlazado con `map_file`.
 - `transfer_rules` define en el JSON 49 reglas anterior → estación →
   posterior (el piloto CC4S1 → CC4S2 → CC4S3 y las demás estaciones STOP con

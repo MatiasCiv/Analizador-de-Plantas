@@ -18,6 +18,7 @@ from PySide6.QtCore import QDateTime, Qt
 
 import UI
 from db_worker import DBWorker
+from herramientas.generar_simulador import build, check
 from herramientas.nueva_planta import crear
 from heatmap import Sample, bucket_contributions, load_map_stations
 from heatmap_ui import (
@@ -731,6 +732,28 @@ class TransferRuleTests(unittest.TestCase):
                              {"A_ST.PALLET_DATA.PalletPresent", "Z_ZONE.AUTO_ON", "Z_ZONE.ZONE_OK"})
             with self.assertRaises(SystemExit):
                 crear("demo", "10.0.0.1", "192.168.0.1", root=Path(directory))
+
+    def test_generated_simulation_drives_the_rules_of_a_new_plant(self):
+        rule = {"id": "b", "previous": "A_ST", "station": "B_ST", "next": "C_ST",
+                "zone": "Z_ZONE", "complete_on_exit": True}
+        templates = {field: {"tag": f"{{name}}.{member}", "type": kind} for field, member, kind in (
+            ("Sequence1", "SEQ1", "DINT"), ("State", "STATE", "DINT"),
+            ("RedyToLoad", "READY2LOAD", "BOOL"), ("Loaded", "LOADED", "BOOL"),
+            ("EntryPresent", "PALLET_DATA[0].PalletPresent", "BOOL"),
+            ("AutoOn", "AUTO_ON", "BOOL"), ("ZoneOK", "ZONE_OK", "BOOL"))}
+        with tempfile.TemporaryDirectory() as directory:
+            path = crear("demo", "10.0.0.1", "192.168.0.1", root=Path(directory)) / "plc_config.json"
+            config = json.loads(path.read_text(encoding="utf-8"))
+            config["plcs"][0].update({
+                "transfer_rules": [rule], "rule_only_stations": ["A_ST", "B_ST", "C_ST", "Z_ZONE"],
+                "dwell_rules": [{"zone": "Z_ZONE", "presence_fields": ["EntryPresent"],
+                                 "stations": ["NR_ST"]}],
+                "field_templates": templates,
+            })
+            path.write_text(json.dumps(config), encoding="utf-8")
+            plc = create_plcs_from_config(str(path))[0]
+        summary = check(build(plc, "demo"), plc)
+        self.assertIn("1 reglas de espera y descarga y 1 de permanencia", summary)
 
     def test_invalid_rule_is_rejected(self):
         with open(PLANT_CONFIG, encoding="utf-8") as file:

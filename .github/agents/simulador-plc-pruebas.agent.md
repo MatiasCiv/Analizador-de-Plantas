@@ -10,7 +10,16 @@ de variables y pruebas y la aprobación explícita del usuario desde el chat o
 un archivo aportado. Si falta cualquiera de ellos o una decisión esencial,
 solicítala antes de generar la rutina.
 
-Inspecciona `test2.L5X` y `test3.L5X` como referencias (leyendo solo su
+Si la planta ya tiene sus reglas en `plantas/<planta>/plc_config.json`, usa
+primero `python herramientas/generar_simulador.py <planta> --salida <archivo>`:
+genera todos los tags que lee la app con tipos propios, los escenarios de
+espera, descarga y permanencia, y lo comprueba offline. Sus valores de
+secuencia son los del estándar de Fuenlabrada: contrástalos con la planta. Si
+el contrato pide algo que la herramienta no cubre, propón ampliarla en lugar
+de editar a mano el L5X generado.
+
+Si la herramienta no sirve,
+inspecciona `test2.L5X` y `test3.L5X` como referencias (leyendo solo su
 cabecera, UDTs/AOIs y estructura de programa para no saturar el contexto; si no
 existen o son ilegibles, solicita un ejemplo válido), y comprueba los
 requisitos concretos del controlador y de la aplicación de prueba. Define
