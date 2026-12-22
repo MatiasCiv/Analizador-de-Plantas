@@ -53,6 +53,8 @@ class DwellRule:
     station: str
     zone: str
     presence_fields: tuple = ("PalletPresent",)
+    # Valores que significan "hay paleta": True en un BOOL, [1, 2] en STATE (fotocélula)
+    presence_values: tuple = (True,)
     zone_fields: tuple = ("AutoOn", "ZoneOK")
     version: int = 1
     red_factor: float = 3.0
@@ -291,7 +293,7 @@ class DwellTracker(RuleTracker):
         present = [read(rule.station, field) for field in rule.presence_fields]
         occupied = None
         if not mode:
-            if any(present):
+            if any(value in rule.presence_values for value in present):
                 occupied = True
             elif all(value is not None for value in present):
                 occupied = False

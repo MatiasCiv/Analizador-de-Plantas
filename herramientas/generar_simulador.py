@@ -119,6 +119,17 @@ def group_rules(transfer):
     return groups or [{}], members or [[]]
 
 
+def simulation_groups(plc):
+    """Grupos de reglas; añade uno en reposo si una permanencia por STATE nunca queda libre."""
+    transfer = [r for r in plc.transfer_rules if not isinstance(r, DwellRule)]
+    groups, members = group_rules(transfer)
+    if any(isinstance(r, DwellRule) and "State" in r.presence_fields
+           and all(r.station in group for group in groups) for r in plc.transfer_rules):
+        groups.append({})
+        members.append([])
+    return groups, members
+
+
 def window(start, end):
     return f"GEQ(Sim_Clock.ACC,{start})LES(Sim_Clock.ACC,{end})"
 
@@ -163,8 +174,10 @@ def build(plc, plant, revision="36.00"):
 
     zones = sorted(r for r, shape in shapes.items() if shape == "Zone")
     equipment = sorted(r for r, shape in shapes.items() if shape != "Zone")
-    groups, group_members = group_rules(transfer)
+    groups, group_members = simulation_groups(plc)
     classes = {name: index % 3 + 1 for index, name in enumerate(dwell)}
+    by_state = {r.station for r in plc.transfer_rules
+                if isinstance(r, DwellRule) and "State" in r.presence_fields}
     first = transfer[0] if transfer else None
     occupied = (2 if 2 in first.occupied_states else first.occupied_states[0]) if first else 2
     empty = first.empty_states[0] if first else 0
@@ -214,11 +227,12 @@ def build(plc, plant, revision="36.00"):
 
     # Una plantilla por tipo, papel y clase de permanencia. Los tags intermedios
     # pueden escribirse varias veces; cada tag que lee la app, una sola por scan.
-    plan = {name: [(shapes[name], group.get(name, "Idle"), classes.get(name, 0))
+    plan = {name: [(shapes[name], group.get(name, "Idle"), classes.get(name, 0), name in by_state)
                    for group in groups] for name in equipment}
-    templates = {key: local(f"Sim_T{key[0]}_{key[1]}{key[2]}", type_of[key[0]])
+    templates = {key: local(f"Sim_T{key[0]}_{key[1]}{key[2]}{'S' if key[3] else ''}",
+                            type_of[key[0]])
                  for key in sorted({k for keys in plan.values() for k in keys})}
-    for (shape, role, klass), template in templates.items():
+    for (shape, role, klass, state_presence), template in templates.items():
         fields = fields_by_shape[shape]
 
         def move(field, value, condition=""):
@@ -258,6 +272,9 @@ def build(plc, plant, revision="36.00"):
         if klass:
             for field in PRESENCE_FIELDS:
                 output(field, f"XIC(Sim_Present{klass})")
+            # Con vecina en una regla de transferencia, STATE lo gobierna ese escenario
+            if state_presence and role == "Idle":
+                move("State", 2, f"XIC(Sim_Present{klass})")
 
     if zones:
         zone_fields = fields_by_shape["Zone"]
@@ -422,7 +439,8 @@ def check(root, plc):
     fields = {(s.name, f): d.tag for s in plc.stations for f, d in s.fields.items()}
     trackers = [rule.tracker("sim") for rule in plc.transfer_rules]
     episodes = [{} for _ in trackers]
-    groups = len(group_rules([r for r in plc.transfer_rules if not isinstance(r, DwellRule)])[0])
+    layout_groups = simulation_groups(plc)[0]
+    groups = len(layout_groups)
     base = datetime(2026, 1, 1)
     for step in range(groups * (BLOCK + SCAN_MS) // SCAN_MS + 40):
         written.clear()
@@ -449,8 +467,17 @@ def check(root, plc):
         rule = tracker.rule
         if isinstance(rule, DwellRule):
             seconds = (3.0, 10.0, 20.0)[dwell_order.index(rule.station) % 3]
-            stays = [(r["status"], r["duration_s"]) for r in by_kind["permanencia"]]
-            assert stays == [("completo", seconds)] * groups, (rule.station, stays)
+            checked = by_kind["permanencia"]
+            expected = groups
+            if "State" in rule.presence_fields:
+                # Solo los bloques en los que ninguna regla de transferencia mueve su STATE
+                idle = [g for g, group in enumerate(layout_groups) if rule.station not in group]
+                checked = [r for r in checked if int(
+                    (datetime.fromisoformat(r["start_ts"]) - base).total_seconds()
+                    * 1000 // (BLOCK + SCAN_MS)) in idle]
+                expected = len(idle)
+            stays = [(r["status"], r["duration_s"]) for r in checked]
+            assert stays == [("completo", seconds)] * expected, (rule.station, stays)
             dwell_index += 1
             continue
         waits = [(r["status"], r["duration_s"]) for r in by_kind["espera"]]

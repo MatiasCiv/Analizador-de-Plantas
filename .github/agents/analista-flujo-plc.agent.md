@@ -54,17 +54,28 @@ visto en Fuenlabrada: comprueba sus equivalentes en cada planta y versión.
    `field_templates` y `rule_only_stations`.
 2. **Permanencia** (`dwell_rules`), cuando no haya forma de asignar la regla
    anterior (varias entradas o salidas, escrituras propias de `SEQ1`, vecinos
-   sin `STATE`, otro tipo de equipo): tiempo que hay paleta según
-   `PALLET_DATA.PalletPresent` **o** `Data_Present`/`DataPresent`, usando las
-   que existan y alguna lógica escriba: con `OTE` o copiando `PALLET_DATA` con
-   `COP` desde otra estación (así lo reciben las norias, con array
-   `PALLET_DATA[n]`; busca ambas formas). Exige el modo de zona que gobierne
-   realmente la secuencia de esa estación (`AUTO_ON`, `AUTO_ON` y `ZONE_OK`, o
-   `AUTO_RUN`; no los des por equivalentes). Indica por qué no admite la
-   regla. En el JSON agrupa por zona, modo y señal (`zone`, `zone_fields`,
-   `presence_fields`, `stations`) con sus `field_templates`. No distingue
-   espera de transferencia lenta, puede unir dos paletas seguidas y las
-   estaciones de acumulación de pilas (SI) necesitan su propio tiempo base.
+   sin `STATE`, otro tipo de equipo): tiempo que hay paleta **físicamente**.
+   - Si la estación calcula `STATE` (0 vacía, 1 fotocélula sin dato, 2 ambos,
+     3 dato sin fotocélula) y la lógica escribe las fotocélulas que exige, usa
+     `presence_fields: ["State"]`, `presence_values: [1, 2]`. No uses el dato
+     de paleta: puede llegar antes que la paleta y unir varias seguidas en una
+     estancia (ocurrió en Fuenlabrada). Comprueba qué fotocélulas exige cada
+     rung; si una condición obligatoria nunca se escribe, `STATE` no sirve.
+   - Si no, usa `PALLET_DATA.PalletPresent` **o** `Data_Present`/`DataPresent`,
+     las que existan y alguna lógica escriba: con `OTE` o copiando
+     `PALLET_DATA` con `COP` desde otra estación (así lo reciben las norias,
+     con array `PALLET_DATA[n]`; busca ambas formas). Averigua si la señal es
+     una fotocélula o solo dato, y si es dato, avisa de que puede unir paletas.
+
+   Exige el modo de zona que gobierne realmente la secuencia de esa estación
+   (`AUTO_ON`, `AUTO_ON` y `ZONE_OK`, o `AUTO_RUN`; no los des por
+   equivalentes). Indica por qué no admite la regla. En el JSON agrupa por
+   zona, modo y señal (`zone`, `zone_fields`, `presence_fields`, `stations`)
+   con sus `field_templates`. No distingue espera de transferencia lenta,
+   puede perder pasos más cortos que el ciclo de lectura y las estaciones de
+   acumulación de pilas (SI) necesitan su propio tiempo base. Contrasta el
+   número de estancias con las transferencias de las vecinas en cuanto haya
+   una captura real.
 3. **Sin color**, si tampoco hay una señal de presencia demostrada.
 
 Entrega una tabla con la clasificación de cada estación, la evidencia y el

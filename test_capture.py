@@ -23,7 +23,8 @@ from herramientas.generar_simulador import build, check
 from herramientas.nueva_planta import crear
 from heatmap import Sample, bucket_contributions, load_map_stations
 from heatmap_ui import (
-    NO_DATA_GREY, HeatmapWindow, dwell_history_style, history_style, live_style, severity_color,
+    NO_DATA_GREY, HeatmapReader, HeatmapWindow, dwell_history_style, history_style, live_style,
+    severity_color,
 )
 from plc_definition import FieldDefinition, PLCDefinition, StationDefinition
 from plc_factory import PLCConfigError, create_plcs_from_config
@@ -765,13 +766,45 @@ class TransferRuleTests(unittest.TestCase):
             config["plcs"][0].update({
                 "transfer_rules": [rule], "rule_only_stations": ["A_ST", "B_ST", "C_ST", "Z_ZONE"],
                 "dwell_rules": [{"zone": "Z_ZONE", "presence_fields": ["EntryPresent"],
-                                 "stations": ["NR_ST"]}],
+                                 "stations": ["NR_ST"]},
+                                # Vecina de la regla de transferencia: comparte STATE con ella
+                                {"zone": "Z_ZONE", "presence_fields": ["State"],
+                                 "presence_values": [1, 2], "stations": ["A_ST"]}],
                 "field_templates": templates,
             })
             path.write_text(json.dumps(config), encoding="utf-8")
             plc = create_plcs_from_config(str(path))[0]
         summary = check(build(plc, "demo"), plc)
-        self.assertIn("1 reglas de espera y descarga y 1 de permanencia", summary)
+        self.assertIn("1 reglas de espera y descarga y 2 de permanencia", summary)
+
+    def test_state_presence_separates_back_to_back_pallets_and_old_rules_are_not_mixed(self):
+        rule = DwellRule("perm_ct", station="ct", zone="zone", presence_fields=("State",),
+                         presence_values=(1, 2), zone_fields=("AutoOn",), version=2)
+        tracker = rule.tracker("p")
+        episodes = {}
+        # STATE 3 es dato sin paleta encima: separa dos paletas aunque el dato no desaparezca
+        for second, state in enumerate((3, 2, 2, 3, 1, 3, None)):
+            values = {"State": state, "AutoOn": True}
+            found, _ = tracker.update(
+                datetime(2026, 1, 1) + timedelta(seconds=second), lambda s, f: values[f], 2.0)
+            episodes.update({row["start_ts"]: row for row in found if row["kind"] == "permanencia"})
+        self.assertEqual([(row["duration_s"], row["status"]) for row in episodes.values()],
+                         [(2.0, "completo"), (1.0, "completo")])
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "test.db")
+            worker = DBWorker(path)
+            worker.init_db()
+            old = dict(next(iter(episodes.values())), rule_version=1, start_ts="2026-01-01 00:00:00.500")
+            worker.insert_many([{"_episode": row, "_save_event": False}
+                                for row in (*episodes.values(), old)])
+            worker.close()
+            totals = []
+            reader = HeatmapReader(path, "2026-01-01 00:00:00.000", "2026-01-01 00:01:00.000",
+                                   dwell_versions={"ct": 2})
+            reader.finished.connect(totals.append)
+            reader.run()
+        self.assertEqual(len(totals[0]["ct"]["episodes"]), 2)
 
     def test_unreadable_presence_signal_is_never_painted_green(self):
         rule = DwellRule("perm_nr", station="nr", zone="zone",

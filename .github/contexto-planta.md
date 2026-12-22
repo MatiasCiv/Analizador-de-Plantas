@@ -116,7 +116,8 @@ de las fuentes, y aportar:
     veces `T_base`. Sin dato nunca se pinta verde. En una planta con reglas,
     las estaciones sin regla quedan sin color.
   - **Estaciones con `dwell_rules`** (sin regla de transferencia): permanencia
-    de paleta (`PalletPresent` o `DataPresent`) con la zona en automático.
+    de paleta con la zona en automático. Si la estación calcula `STATE`, con
+    la fotocélula (`STATE` 1 o 2); si no, con `PalletPresent` o `DataPresent`.
   - **Estaciones fusionadas** (una celda del PFD con varios tags, p. ej.
     `CC` + `CT` elevador o noria + stop): un solo recuadro con el peor color
     de los tags que tengan regla, en este orden: severidad (rojo a amarillo),

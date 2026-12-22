@@ -164,11 +164,12 @@ class HeatmapReader(QObject):
     finished = Signal(object)
     error = Signal(str)
 
-    def __init__(self, path, start, end, maps=None):
+    def __init__(self, path, start, end, maps=None, dwell_versions=None):
         super().__init__()
         self.path = path
         self.start = start
         self.end = end
+        self.dwell_versions = dwell_versions or {}
         self.plcs = [name for name, stations in (maps or {}).items() if stations]
         self.map_stations = {name for stations in (maps or {}).values() for name in stations}
 
@@ -259,12 +260,15 @@ class HeatmapReader(QObject):
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='heatmap_episodes'"
                 ).fetchone():
                     episode_rows = conn.execute("""
-                        SELECT plc, station, kind, duration_s, status, close_reason
+                        SELECT plc, station, kind, duration_s, status, close_reason, rule_version
                         FROM heatmap_episodes
                         WHERE start_ts <= ?
                           AND (start_ts >= ? OR (kind = 'cobertura' AND end_ts >= ?))
                     """, (self.end, self.start, self.start))
-                    for plc, station, kind, duration, status, reason in episode_rows:
+                    for plc, station, kind, duration, status, reason, version in episode_rows:
+                        # No mezclar en una media estancias medidas con definiciones distintas
+                        if self.dwell_versions.get(station, version) != version:
+                            continue
                         entry = totals.setdefault(
                             station, {"valid": 0.0, "occupied": 0.0, "tx_seconds": 0.0, "tx_count": 0}
                         )
@@ -529,6 +533,8 @@ class HeatmapWindow(QMainWindow):
             start.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3],
             end.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3],
             self.maps,
+            {name: rule.version for name, rule in self.rules.items()
+             if isinstance(rule, DwellRule)},
         )
         self.reader.moveToThread(self.thread)
         self.thread.started.connect(self.reader.run)

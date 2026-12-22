@@ -207,16 +207,23 @@ CONFIGURACIÓN POR PLANTA Y PILOTO DE REGLAS (FUENLABRADA):
   regla: rojo/amarillo por severidad, después sin dato, fuera de automático,
   azul y verde. El detalle lista todas.
 - **Permanencia** (`dwell_rules`, 74 estaciones sin regla de transferencia):
-  tiempo con `PALLET_DATA.PalletPresent` o `Data_Present` activo (la que
-  reciba cada equipo; `Data_Present` en KL2 CC1-CC3 y L2 CD RC1). En las
-  norias y en `PL4_S20`, cuyo dato llega por `COP` a un array, solo se mide la
-  posición de entrada (`PALLET_DATA[0]`, campo `EntryPresent`). Cuenta solo con
-  el modo de zona que gobierna su secuencia (`AUTO_ON` y
-  `ZONE_OK`, `AUTO_ON` o `AUTO_RUN`). Verde hasta `T_base`, rojo desde
-  `3 × T_base`; en modo «transferencia» no se colorean. No distingue espera de
-  transporte, dos paletas seguidas pueden contar como una y las SI, al
-  acumular pilas, tenderán al rojo con un tiempo base común. Sin validar en
-  planta.
+  tiempo que hay paleta, solo con el modo de zona que gobierna su secuencia
+  (`AUTO_ON` y `ZONE_OK`, `AUTO_ON` o `AUTO_RUN`).
+  - En las 52 que calculan `STATE` con una fotocélula escrita se usa `STATE` 1
+    o 2 (`presence_values`, regla `version` 2). `PalletPresent` indica que hay
+    datos, que pueden llegar antes que la paleta: con flujo continuo unía
+    muchas paletas en una sola estancia (`L1_AI0_CT1`, `L1_RL0_CC3`).
+  - Las otras 22 siguen con `PalletPresent`/`Data_Present`: las SI (su
+    `PalletPresent` ya es la fotocélula), norias y `PL4_S20` (solo entrada,
+    `PALLET_DATA[0]`), `PL2_ST1`, `PL3_ST1`, `CL1_CT1` y `L2_CD_RC1` (su
+    `STATE` 1/2 exige una `PE02` que ninguna lógica visible escribe).
+  - El histórico solo promedia episodios de la versión vigente de cada regla;
+    los anteriores se conservan en la base y no se pintan.
+  - Verde hasta `T_base`, rojo desde `3 × T_base`; en modo «transferencia» no
+    se colorean. No distingue espera de transporte. Con un ciclo real de
+    aproximadamente 1 s, un paso de fotocélula más corto puede perderse, y las
+    SI, al acumular pilas, tenderán al rojo con un tiempo base común. Sin
+    validar en planta.
 - Espera (ejemplo CC4S2): CC4S1 y CC4S2 con `STATE` 1/2/3, CC4S3 con `STATE=0`
   y `READY2LOAD=1`, en `AUTO_ON` y `ZONE_OK`. También se guardan la ocupación
   y los periodos en `STATE` 1/3.

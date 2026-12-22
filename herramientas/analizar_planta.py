@@ -191,6 +191,17 @@ class Program:
         return table == {"0": ("IO", "IO"), "1": ("IO", "IC"),
                          "2": ("IC", "IC"), "3": ("IC", "IO")}
 
+    def presence_cells_written(self, tag):
+        """Las fotocélulas que exige STATE para ver una paleta las escribe alguna lógica."""
+        for name, args, path in self.instructions:
+            if name == "MOV" and args in (f"1,{tag}.STATE", f"2,{tag}.STATE"):
+                # Cada condición es obligatoria; dentro de una rama "[a , b]" basta una
+                for condition in path:
+                    cells = re.findall(rf"XIC\(({tag}\.PE\w*)\)", condition)
+                    if cells and not any(self.outputs.get(cell) for cell in cells):
+                        return False
+        return not self.stop_zone(tag) or bool(self.outputs.get(f"{tag}.PE01"))
+
     def single_source(self, output, member):
         paths = self.outputs.get(output, [])
         if len(paths) == 1 and len(paths[0]) == 1:
@@ -290,6 +301,10 @@ class Program:
         if "Data_Present" in self.presence.get(station, ()):
             signals.append(("DataPresent", "Data_Present"))
         signals = [field for field, member in signals if self.has(station, member)]
+        # La fotocélula separa paletas seguidas; el dato puede llegar antes que la paleta
+        if (self.has(station, "STATE") and self.computes_state(station)
+                and self.presence_cells_written(station)):
+            signals = ["State"]
         if not signals:
             return None, "sin señal de presencia"
         zone = self.own_zone(station)
@@ -336,6 +351,7 @@ def proposal(transfer, dwell, configured):
         "transfer_rules": transfer,
         "dwell_rules": [
             {"zone": zone, "zone_fields": list(mode), "presence_fields": list(signals),
+             **({"presence_values": [1, 2], "version": 2} if signals == ("State",) else {}),
              "stations": sorted(stations)}
             for (zone, mode, signals), stations in sorted(groups.items())
         ],
