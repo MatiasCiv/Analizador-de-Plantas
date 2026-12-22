@@ -15,13 +15,15 @@ import argparse
 import json
 import os
 import re
+import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from pathlib import Path
 
 import openpyxl
 
-from limpiar_l5x import dividir_l5x, ruta_l5x
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from limpiar_l5x import dividir_l5x, ruta_l5x  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PRESENT = r"(PALLET_DATA\.PalletPresent|Data_Present)"
@@ -180,7 +182,9 @@ class Program:
         for name, args, path in self.instructions:
             if name == "MOV" and args.endswith(f",{tag}.STATE"):
                 text = "".join(path)
-                data = re.search(rf"X(I[CO])\({tag}\.PALLET_DATA\.PalletPresent\)", text)
+                # El dato de paleta es PalletPresent o Data_Present según la planta
+                data = re.search(
+                    rf"X(I[CO])\({tag}\.(?:PALLET_DATA\.PalletPresent|Data_Present)\)", text)
                 cell = re.search(rf"X(I[CO])\({tag}\.PE\w*\)", text)
                 if data and cell:
                     table[args.split(",")[0]] = (data.group(1), cell.group(1))
@@ -265,9 +269,10 @@ class Program:
     def mirror_of(self, station):
         """Estación cuyo Data_Present solo se copia en esta."""
         paths = self.outputs.get(f"{station}.Data_Present", [])
-        if len(paths) == 1 and len(paths[0]) == 1:
+        # El bloque STOP ya calcula el dato; un peldaño que se copia a sí mismo no cuenta
+        if not self.stop_zone(station) and len(paths) == 1 and len(paths[0]) == 1:
             match = re.fullmatch(r"XIC\((\w+)\.Data_Present\)", paths[0][0])
-            if match:
+            if match and match.group(1) != station:
                 return match.group(1)
 
     def dwell(self, station):

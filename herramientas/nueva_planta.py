@@ -16,8 +16,10 @@ def crear(name, ip, test_ip, root=ROOT):
     if not re.fullmatch(r"[a-z0-9_]+", name):
         raise SystemExit("Usa solo minúsculas, números y guion bajo en el nombre.")
     plant = root / "plantas" / name
-    if plant.exists():
-        raise SystemExit(f"{plant} ya existe; no se modifica.")
+    # La carpeta puede existir ya con el L5X y el plano dentro
+    for existing in ("plc_config.json", "plc_test.json"):
+        if (plant / existing).exists():
+            raise SystemExit(f"{plant / existing} ya existe; no se modifica.")
     plc_name = f"PLC_{name.upper()}"
     config = {
         "general": {
@@ -32,7 +34,7 @@ def crear(name, ip, test_ip, root=ROOT):
         }],
     }
     test = {"plc_name": plc_name, "ip": str(ipaddress.IPv4Address(test_ip))}
-    (plant / "data").mkdir(parents=True)
+    (plant / "data").mkdir(parents=True, exist_ok=True)
     for filename, content in (("plc_config.json", config), ("plc_test.json", test)):
         (plant / filename).write_text(json.dumps(content, indent=2) + "\n", encoding="utf-8")
     return plant

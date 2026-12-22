@@ -18,6 +18,7 @@ from PySide6.QtCore import QDateTime, Qt
 
 import UI
 from db_worker import DBWorker
+from herramientas.analizar_planta import Program
 from herramientas.generar_simulador import build, check
 from herramientas.nueva_planta import crear
 from heatmap import Sample, bucket_contributions, load_map_stations
@@ -712,6 +713,23 @@ class TransferRuleTests(unittest.TestCase):
         self.assertEqual(
             dwell_history_style([("permanencia", 9.0, "completo", None)], True, "conjunto", 3.0, 3.0)
             [0].name(), "#e74c3c")
+
+    def test_state_tables_accept_data_present_as_pallet_data(self):
+        program = Program.__new__(Program)
+        program.calls, program.stop_aois = {}, set()
+        program.instructions = [
+            ("MOV", f"{value},CT.STATE", [f"{data}(CT.Data_Present)", f"{cell}(CT.PE01)"])
+            for value, data, cell in (("0", "XIO", "XIO"), ("1", "XIO", "XIC"),
+                                      ("2", "XIC", "XIC"), ("3", "XIC", "XIO"))
+        ]
+        self.assertTrue(program.computes_state("CT"))
+        program.instructions.pop()
+        self.assertFalse(program.computes_state("CT"))
+
+        program.outputs = {"CT.Data_Present": [["XIC(CT.Data_Present)"]],
+                           "LP.Data_Present": [["XIC(CT.Data_Present)"]]}
+        self.assertIsNone(program.mirror_of("CT"))
+        self.assertEqual(program.mirror_of("LP"), "CT")
 
     def test_new_plant_folder_loads_proposed_rules_without_station_lists(self):
         with tempfile.TemporaryDirectory() as directory:
