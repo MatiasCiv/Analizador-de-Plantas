@@ -206,6 +206,23 @@ CONFIGURACIÓN POR PLANTA Y PILOTO DE REGLAS (FUENLABRADA):
   `CT` elevador): un solo rectángulo con el peor color de las que tengan
   regla: rojo/amarillo por severidad, después sin dato, fuera de automático,
   azul y verde. El detalle lista todas.
+- **Bloqueo** (`block_rules`, 101 estaciones; modo principal del mapa,
+  aprobado por el usuario): retenida si tiene paleta (`STATE` 1/2/3) y un
+  destino está vacío y con `READY2LOAD`, o vacío con la paleta en tránsito
+  (`STATE` 3). Destinos sin `STATE` (norias, etc., `without_state`) cuentan
+  libres por `READY2LOAD` o si la paleta está en tránsito. Las 4 sin destino
+  identificado solo cuentan el tránsito.
+  - `bloqueo % = Σ max(0, retención - T_base) / tiempo válido en automático`.
+    Se guardan las retenciones completas: `T_base` (admite 0) y el porcentaje
+    que se pinta en rojo (15 %) se cambian después de capturar.
+  - **Atasco:** `STATE` 3 durante `jam_s` (10 s) o más pinta rojo.
+  - Si falta cualquier señal de la regla no hay cobertura (gris), aunque el
+    atasco se sigue detectando. Las estaciones sin regla se ven en gris claro.
+  - El detalle da ocupación, paletas y segundos por paleta. Los demás modos
+    se conservan.
+  - Incluye retenciones intencionadas por software (dosificación, espera de
+    clasificación): no implican avería. Con dos destinos basta uno libre.
+    `L1_RL0_CC3` sale muy alta y está pendiente de confirmar en la línea.
 - **Permanencia** (`dwell_rules`, 74 estaciones sin regla de transferencia):
   tiempo que hay paleta, solo con el modo de zona que gobierna su secuencia
   (`AUTO_ON` y `ZONE_OK`, `AUTO_ON` o `AUTO_RUN`).

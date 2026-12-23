@@ -131,6 +131,7 @@ class Program:
         self.timers = defaultdict(set)
         self.calls = defaultdict(list)
         self.presence = defaultdict(set)
+        self.copies = defaultdict(set)
         for name, args, path in self.instructions:
             parts = args.split(",")
             if name in ("OTE", "OTL", "OTU", "MOV", "CLR"):
@@ -146,6 +147,7 @@ class Program:
                 copied = re.fullmatch(r"(\w+)\.PALLET_DATA(\[0\])?", parts[1])
                 if copied and not parts[0].startswith(f"{copied.group(1)}."):
                     self.presence[copied.group(1)].add("PALLET_DATA.PalletPresent")
+                    self.copies[parts[0].split(".")[0]].add(copied.group(1))
             elif name in self.aois:
                 params, body = self.aois[name]
                 actual = dict(zip(params, parts[1:]))
@@ -201,6 +203,43 @@ class Program:
                     if cells and not any(self.outputs.get(cell) for cell in cells):
                         return False
         return not self.stop_zone(tag) or bool(self.outputs.get(f"{tag}.PE01"))
+
+    def computes_photo_state(self, tag):
+        return (self.has(tag, "STATE") and self.computes_state(tag)
+                and self.presence_cells_written(tag))
+
+    def writes_ready(self, tag):
+        return self.has(tag, "READY2LOAD") and bool(
+            self.stop_zone(tag) or self.outputs.get(f"{tag}.READY2LOAD"))
+
+    def successors(self, station):
+        """Destinos según las copias de PALLET_DATA y el enclavamiento LOADED/LOADING."""
+        found = set(self.copies.get(station, ()))
+        for path in self.outputs.get(f"{station}.UNLOADED", []):
+            found |= set(re.findall(r"XIC\((\w+)\.LOADED\)", "".join(path)))
+        for output, paths in self.outputs.items():
+            if output.endswith(".LOADING") and any(
+                    f"XIC({station}.UNLOADING)" in "".join(path) for path in paths):
+                found.add(output.removesuffix(".LOADING"))
+        return sorted(name for name in found - {station}
+                      if self.computes_photo_state(name) or self.writes_ready(name))
+
+    def block_rule(self, station):
+        """Regla de retención; sin destinos identificados solo detecta paletas en tránsito."""
+        if not self.computes_photo_state(station):
+            return None
+        zone = self.own_zone(station)
+        mode = self.zone_mode(station, zone) if zone else []
+        if not mode:
+            return None
+        following = self.successors(station)
+        rule = {"station": station, "next": following, "zone": zone, "zone_fields": mode}
+        for key, missing in (
+                ("without_state", [n for n in following if not self.computes_photo_state(n)]),
+                ("without_ready", [n for n in following if not self.writes_ready(n)])):
+            if missing:
+                rule[key] = missing
+        return rule
 
     def single_source(self, output, member):
         paths = self.outputs.get(output, [])
@@ -342,7 +381,20 @@ def analyse(program, cells):
     return drawn, transfer, dwell, rejected
 
 
-def proposal(transfer, dwell, configured):
+def group_blocks(blocks):
+    """Agrupa las reglas de retención por zona y modo, como block_rules las espera."""
+    groups = {}
+    for rule in blocks:
+        group = groups.setdefault((rule["zone"], tuple(rule["zone_fields"])), {
+            "zone": rule["zone"], "zone_fields": rule["zone_fields"], "stations": {}})
+        group["stations"][rule["station"]] = rule["next"]
+        for key in ("without_state", "without_ready"):
+            if key in rule:
+                group[key] = sorted({*group.get(key, ()), *rule[key]})
+    return [groups[key] for key in sorted(groups)]
+
+
+def proposal(transfer, dwell, configured, blocks=()):
     groups = defaultdict(list)
     for station, (group, _) in dwell.items():
         groups[group].append(station)
@@ -355,6 +407,7 @@ def proposal(transfer, dwell, configured):
              "stations": sorted(stations)}
             for (zone, mode, signals), stations in sorted(groups.items())
         ],
+        "block_rules": group_blocks(blocks),
         "field_templates": {name: {"tag": tag, "type": kind}
                             for name, (tag, kind) in TEMPLATES.items()},
         "rule_only_stations": sorted(needed - configured),
@@ -423,12 +476,14 @@ def main():
     cells = pfd_cells(drawings[0], program.tags)
     drawn, transfer, dwell, rejected = analyse(program, cells)
     configured = {s["name"] for s in plc.get("stations", []) if s.get("enabled", True)}
-    proposed = proposal(transfer, dwell, configured)
+    proposed = proposal(transfer, dwell, configured,
+                        [rule for rule in map(program.block_rule, drawn) if rule])
 
     (folder / "propuesta.json").write_text(json.dumps(proposed, indent=2), encoding="utf-8")
     (folder / "informe.txt").write_text(
         report(program, cells, drawn, transfer, dwell, rejected), encoding="utf-8")
-    print(f"{len(transfer)} con regla, {len(dwell)} con permanencia, {len(rejected)} sin color. "
+    print(f"{len(transfer)} con regla, {len(dwell)} con permanencia, {len(rejected)} sin color, "
+          f"{sum(len(g['stations']) for g in proposed['block_rules'])} evaluables para bloqueo. "
           f"Ver {folder}")
     if args.comparar:
         compare(plc, proposed)

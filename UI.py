@@ -56,7 +56,8 @@ class MainWindow(QMainWindow):
         self.entity_by_tag = {}
         self.entity_context = {}
         self.trackers = {
-            plc.name: [rule.tracker(plc.name) for rule in plc.transfer_rules]
+            plc.name: [rule.tracker(plc.name)
+                       for rule in (*plc.transfer_rules, *plc.block_rules)]
             for plc in self.plcs
         }
         self.live_snapshots = {}
@@ -474,7 +475,11 @@ class MainWindow(QMainWindow):
             for row in rows:
                 self.fifo.push({"_episode": row, "_save_event": False})
             if snapshot:
-                snapshots[snapshot["station"]] = snapshot
+                # La retención convive con la regla de color de la misma estación
+                key = snapshot["station"]
+                if snapshot.get("kind") == "bloqueo":
+                    key = ("bloqueo", key)
+                snapshots[key] = snapshot
 
         if snapshots:
             received = time.monotonic()
@@ -576,6 +581,7 @@ class MainWindow(QMainWindow):
                 pfd_path=next((plc.pfd_path for plc in self.plcs if plc.pfd_path), None),
                 base_time_s=self.plcs[0].base_time_s if self.plcs else 5.0,
                 maps={plc.name: plc.map_stations for plc in self.plcs},
+                block_rules=[(plc.name, rule) for plc in self.plcs for rule in plc.block_rules],
             )
             self.heatmap_window.update_live(self.live_snapshots)
         except FileNotFoundError as error:

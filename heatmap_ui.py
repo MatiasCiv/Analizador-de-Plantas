@@ -22,6 +22,9 @@ NO_DATA_GREY = QColor(160, 160, 160, 200)
 OUT_OF_AUTO_GREY = QColor(110, 120, 130, 200)
 NOT_AVAILABLE_BLUE = QColor(93, 173, 226, 200)
 NO_COLOR = QColor(0, 0, 0, 0)
+# Por debajo del verde: no tapa a las estaciones evaluadas de la misma celda
+NOT_EVALUABLE_GREY = QColor(208, 208, 208, 160)
+BLOCK_KINDS = ("bloqueo", "atasco", "paso", "con_paleta", "cobertura_bloqueo")
 
 LIVE_LABELS = {
     "sin_dato": "sin dato",
@@ -44,6 +47,8 @@ def color_rank(brush):
     color = brush.color()
     if brush.style() == Qt.NoBrush or color.alpha() == 0:
         return (0, 0)
+    if color.name() == NOT_EVALUABLE_GREY.name():
+        return (0, 1)
     for rank, reference in enumerate(
             (DEFAULT_GREEN, NOT_AVAILABLE_BLUE, OUT_OF_AUTO_GREY, NO_DATA_GREY), start=1):
         if color.name() == reference.name():
@@ -160,6 +165,67 @@ def history_style(episodes, has_data, mode, base_time_s, red_factor):
     return color, " | ".join(parts)
 
 
+def block_live_style(snapshot, base_time_s):
+    """Color y texto de la retención en curso; el rojo llega jam_s después del tiempo base."""
+    limit = snapshot["jam_limit_s"]
+    if snapshot["transit_s"] is not None and snapshot["transit_s"] >= limit:
+        return severity_color(1.0), f"ATASCO: paleta en tránsito {snapshot['transit_s']:.0f}s"
+    status = snapshot["status"]
+    if status == "sin_dato":
+        return NO_DATA_GREY, "sin dato"
+    if status == "fuera_auto":
+        return OUT_OF_AUTO_GREY, LIVE_LABELS[status]
+    blocked = snapshot["blocked_s"]
+    if blocked is None:
+        return DEFAULT_GREEN, "sin retención"
+    severity = min(1.0, max(0.0, blocked - base_time_s) / limit)
+    return severity_color(severity), f"retenida {blocked:.1f}s"
+
+
+def block_history(episodes, base_time_s):
+    """Resumen de los episodios de retención de una estación en el periodo."""
+    seconds = {kind: [] for kind in BLOCK_KINDS}
+    for kind, duration, start in episodes:
+        seconds[kind].append((duration, start))
+    valid = sum(d for d, _ in seconds["cobertura_bloqueo"])
+    excess = [d - base_time_s for d, _ in seconds["bloqueo"] if d > base_time_s]
+    pallets = len(seconds["paso"])
+    held = sum(d for d, _ in seconds["con_paleta"])
+    return {
+        "valid": valid,
+        "pct": 100.0 * sum(excess) / valid if valid > 0 else None,
+        "blocked_s": sum(excess),
+        "count": len(excess),
+        "max_s": max((d for d, _ in seconds["bloqueo"]), default=0.0),
+        "occupancy": 100.0 * held / valid if valid > 0 else None,
+        "pallets": pallets,
+        "per_pallet": held / pallets if pallets else None,
+        "jams": sorted(seconds["atasco"], key=lambda item: item[1]),
+    }
+
+
+def block_history_style(episodes, base_time_s, scale_pct):
+    data = block_history(episodes, base_time_s)
+    parts = []
+    if data["jams"]:
+        longest = max(d for d, _ in data["jams"])
+        parts.append(f"ATASCO x{len(data['jams'])}, máx. {longest:.0f}s, "
+                     f"último {data['jams'][-1][1][11:19]}")
+    if data["valid"] > 0:
+        parts.append(f"bloqueo {data['pct']:.1f}% ({data['blocked_s']:.0f}s en "
+                     f"{data['count']} retenciones, máx. {data['max_s']:.0f}s)")
+        per_pallet = "-" if data["per_pallet"] is None else f"{data['per_pallet']:.1f}s"
+        parts.append(f"ocupación {data['occupancy']:.0f}% | {data['pallets']} paletas | "
+                     f"{per_pallet} por paleta")
+    if data["jams"]:
+        color = severity_color(1.0)
+    elif data["valid"] > 0:
+        color = severity_color(min(1.0, data["pct"] / scale_pct))
+    else:
+        return NO_DATA_GREY, "sin dato: no hay lecturas de retención en el periodo"
+    return color, " | ".join(parts)
+
+
 class HeatmapReader(QObject):
     finished = Signal(object)
     error = Signal(str)
@@ -259,20 +325,34 @@ class HeatmapReader(QObject):
                 if conn.execute(
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='heatmap_episodes'"
                 ).fetchone():
-                    episode_rows = conn.execute("""
-                        SELECT plc, station, kind, duration_s, status, close_reason, rule_version
+                    # Los tramos que cruzan el inicio del periodo cuentan recortados
+                    overlapping = ", ".join(f"'{kind}'" for kind in ("cobertura", *BLOCK_KINDS))
+                    episode_rows = conn.execute(f"""
+                        SELECT plc, station, kind, duration_s, status, close_reason, rule_version,
+                               start_ts, end_ts
                         FROM heatmap_episodes
                         WHERE start_ts <= ?
-                          AND (start_ts >= ? OR (kind = 'cobertura' AND end_ts >= ?))
+                          AND (start_ts >= ? OR (kind IN ({overlapping}) AND end_ts >= ?))
                     """, (self.end, self.start, self.start))
-                    for plc, station, kind, duration, status, reason, version in episode_rows:
+                    for (plc, station, kind, duration, status, reason, version,
+                         start_ts, end_ts) in episode_rows:
+                        blocking = kind in BLOCK_KINDS
                         # No mezclar en una media estancias medidas con definiciones distintas
-                        if self.dwell_versions.get(station, version) != version:
+                        if not blocking and self.dwell_versions.get(station, version) != version:
                             continue
                         entry = totals.setdefault(
                             station, {"valid": 0.0, "occupied": 0.0, "tx_seconds": 0.0, "tx_count": 0}
                         )
-                        entry.setdefault("episodes", []).append((kind, duration, status, reason))
+                        if blocking:
+                            if start_ts < self.start or end_ts > self.end:
+                                duration = max(0.0, (
+                                    datetime.fromisoformat(min(end_ts, self.end))
+                                    - datetime.fromisoformat(max(start_ts, self.start))
+                                ).total_seconds())
+                            entry.setdefault("block", []).append((kind, duration, start_ts))
+                        else:
+                            entry.setdefault("episodes", []).append(
+                                (kind, duration, status, reason))
 
                 self.finished.emit(totals)
         except (sqlite3.Error, ValueError, TypeError) as exc:
@@ -280,7 +360,8 @@ class HeatmapReader(QObject):
 
 
 class HeatmapWindow(QMainWindow):
-    def __init__(self, db_path, rules=(), pfd_path=None, base_time_s=5.0, maps=None):
+    def __init__(self, db_path, rules=(), pfd_path=None, base_time_s=5.0, maps=None,
+                 block_rules=()):
         super().__init__()
         self.db_path = db_path
         self.maps = maps or {}
@@ -288,6 +369,7 @@ class HeatmapWindow(QMainWindow):
             name: rule for stations in self.maps.values() for name, rule in stations.items()
         }
         self.rules = {rule.station: rule for _, rule in rules}
+        self.block_rules = {rule.station: rule for _, rule in block_rules}
         self.live = {}
         self.thread = None
         self.reader = None
@@ -332,12 +414,15 @@ class HeatmapWindow(QMainWindow):
         self.layer.addItem("Acumulación SI", "acumulacion")
 
         self.mode_combo = QComboBox()
+        if self.block_rules:
+            self.mode_combo.addItem("Bloqueo (retención con destino libre) y atascos", "bloqueo")
         self.mode_combo.addItem("Conjunto (Ocupación + Transferencia)", "conjunto")
         self.mode_combo.addItem("Ocupación / Retención de estación", "ocupacion")
         self.mode_combo.addItem("Tiempo de transferencia entre estaciones", "transferencia")
 
         self.base_time_spin = QDoubleSpinBox()
-        self.base_time_spin.setRange(0.5, 60.0)
+        # Solo el bloqueo admite tiempo base 0; el resto usa 0.5 s como mínimo
+        self.base_time_spin.setRange(0.0 if self.block_rules else 0.5, 60.0)
         self.base_time_spin.setSingleStep(0.5)
         self.base_time_spin.setValue(base_time_s)
         self.base_time_spin.setSuffix(" s")
@@ -345,8 +430,13 @@ class HeatmapWindow(QMainWindow):
         if self.rules:
             self.base_time_spin.setToolTip(
                 "Tiempo base esperado. Estaciones con regla: verde hasta 1x T_base, "
-                "rojo en red_factor x T_base"
+                "rojo en red_factor x T_base. En bloqueo se resta a cada retención."
             )
+        self.scale_spin = QDoubleSpinBox()
+        self.scale_spin.setRange(1.0, 100.0)
+        self.scale_spin.setValue(15.0)
+        self.scale_spin.setSuffix(" %")
+        self.scale_spin.setToolTip("Porcentaje de bloqueo que se pinta en rojo")
         self.live_check = QCheckBox("En vivo")
         self.live_check.setEnabled(bool(self.rules))
         self.live_check.setChecked(bool(self.rules))
@@ -359,6 +449,8 @@ class HeatmapWindow(QMainWindow):
         selection.addWidget(self.mode_combo)
         selection.addWidget(QLabel("Tiempo base:"))
         selection.addWidget(self.base_time_spin)
+        selection.addWidget(QLabel("Bloqueo rojo en:"))
+        selection.addWidget(self.scale_spin)
         selection.addWidget(QLabel("Estación:"))
         selection.addWidget(self.station)
         selection.addWidget(self.live_check)
@@ -383,7 +475,15 @@ class HeatmapWindow(QMainWindow):
                 f"{factors} T_base. Gris: sin dato. Azul: posterior vacía, no disponible. "
                 "Sin color: estación sin regla."
             )
-        layout.addWidget(QLabel(legend))
+        if self.block_rules:
+            legend += (
+                f"\nBloqueo: % del tiempo en automático con paleta retenida más allá del tiempo "
+                f"base y destino libre; rojo directo si hay atasco (paleta en tránsito). "
+                f"{len(self.block_rules)} estaciones evaluables; gris claro: no evaluable."
+            )
+        legend_label = QLabel(legend)
+        legend_label.setWordWrap(True)
+        layout.addWidget(legend_label)
 
         self.scene = QGraphicsScene(self)
         self.view = QGraphicsView(self.scene)
@@ -396,7 +496,7 @@ class HeatmapWindow(QMainWindow):
             self.markers = render_xlsx_to_scene(
                 xlsx_path=pfd_path,
                 scene=self.scene,
-                known_stations=set(self.map_stations) | set(self.rules),
+                known_stations=set(self.map_stations) | set(self.rules) | set(self.block_rules),
                 default_station_color=NO_DATA_GREY,
             )
         else:
@@ -412,6 +512,7 @@ class HeatmapWindow(QMainWindow):
         self.station.currentIndexChanged.connect(self.show_detail)
         self.mode_combo.currentIndexChanged.connect(self.recolor_markers)
         self.base_time_spin.valueChanged.connect(self.recolor_markers)
+        self.scale_spin.valueChanged.connect(self.recolor_markers)
         self.start.dateTimeChanged.connect(self.period_changed)
         self.end.dateTimeChanged.connect(self.period_changed)
 
@@ -437,12 +538,56 @@ class HeatmapWindow(QMainWindow):
         """En plantas con reglas, las estaciones sin regla no se colorean."""
         return bool(self.rules) and name not in self.rules
 
+    def _base_time(self, mode):
+        value = self.base_time_spin.value()
+        return value if mode == "bloqueo" else max(value, 0.5)
+
+    def _paint_block(self, name, marker, live):
+        base_time_s = self.base_time_spin.value()
+        if name not in self.block_rules:
+            color, text = NOT_EVALUABLE_GREY, "bloqueo no evaluable (ver otros modos)"
+        elif live:
+            snapshot, received = self.live.get(("bloqueo", name), (None, 0.0))
+            if snapshot is None or time.monotonic() - received > snapshot["max_gap_s"] + 1:
+                color, text = NO_DATA_GREY, "sin dato"
+            else:
+                color, text = block_live_style(snapshot, base_time_s)
+        else:
+            color, text = block_history_style(
+                self.last_totals.get(name, {}).get("block", []), base_time_s,
+                self.scale_spin.value())
+        if name in self.block_rules and not self.block_rules[name].next:
+            text += " | sin destino identificado: solo cuenta la paleta en tránsito"
+        marker.setBrush(QBrush(color))
+        marker.setToolTip(f"{name} | {text} | base: {base_time_s:.1f}s")
+
+    def _block_status(self):
+        base_time_s = self.base_time_spin.value()
+        summary = {name: block_history(self.last_totals.get(name, {}).get("block", []), base_time_s)
+                   for name in self.block_rules}
+        measured = {name: data for name, data in summary.items() if data["valid"] > 0}
+        blocked = sorted((n for n, d in measured.items() if d["pct"] >= 0.5),
+                         key=lambda n: -measured[n]["pct"])[:6]
+        jams = sorted((n for n, d in summary.items() if d["jams"]),
+                      key=lambda n: -max(s for s, _ in summary[n]["jams"]))[:6]
+        return (
+            f"{len(measured)} de {len(self.block_rules)} estaciones evaluables con datos. "
+            f"Tiempo base: {base_time_s:.1f} s. Más bloqueadas: "
+            + (", ".join(f"{n} {measured[n]['pct']:.1f}%" for n in blocked) or "ninguna")
+            + ". Atascos: "
+            + (", ".join(f"{n} {max(s for s, _ in summary[n]['jams']):.0f}s" for n in jams)
+               or "ninguno") + "."
+        )
+
     def paint_live(self):
         if not self.live_check.isChecked():
             return
         mode = self.mode_combo.currentData()
-        base_time_s = self.base_time_spin.value()
+        base_time_s = self._base_time(mode)
         for name, marker in self.markers.items():
+            if mode == "bloqueo":
+                self._paint_block(name, marker, live=True)
+                continue
             if self._unruled(name):
                 marker.setBrush(QBrush(Qt.NoBrush))
                 marker.setToolTip(f"{name}: sin regla")
@@ -554,11 +699,21 @@ class HeatmapWindow(QMainWindow):
 
     def recolor_markers(self):
         mode = self.mode_combo.currentData()
-        base_time_s = self.base_time_spin.value()
+        base_time_s = self._base_time(mode)
         calculated = 0
+        self.scale_spin.setEnabled(mode == "bloqueo")
 
         if self.live_check.isChecked():
             self.paint_live()
+            return
+
+        if mode == "bloqueo":
+            for name, marker in self.markers.items():
+                self._paint_block(name, marker, live=False)
+            if self.last_totals:
+                self.status.setText(self._block_status())
+            self.paint_cells()
+            self.show_detail()
             return
 
         for name, marker in self.markers.items():

@@ -23,13 +23,13 @@ from herramientas.generar_simulador import build, check
 from herramientas.nueva_planta import crear
 from heatmap import Sample, bucket_contributions, load_map_stations
 from heatmap_ui import (
-    NO_DATA_GREY, HeatmapReader, HeatmapWindow, dwell_history_style, history_style, live_style,
-    severity_color,
+    NO_DATA_GREY, HeatmapReader, HeatmapWindow, block_history, block_history_style,
+    dwell_history_style, history_style, live_style, severity_color,
 )
 from plc_definition import FieldDefinition, PLCDefinition, StationDefinition
 from plc_factory import PLCConfigError, create_plcs_from_config
 from plc_worker import PLCWorker
-from transfer_rules import DwellRule, RuleTracker, TransferRule
+from transfer_rules import BlockRule, DwellRule, RuleTracker, TransferRule
 
 
 def plc_result(tag, value, error=None):
@@ -732,6 +732,73 @@ class TransferRuleTests(unittest.TestCase):
         self.assertIsNone(program.mirror_of("CT"))
         self.assertEqual(program.mirror_of("LP"), "CT")
 
+    def test_block_marks_the_origin_of_a_jam_and_not_the_queue_behind(self):
+        # Atranque del stop 6: la paleta deja la fotocélula y no llega a entrar en la noria
+        origin = BlockRule("b6", station="st6", next=("noria",), zone="z", without_state=("noria",),
+                           zone_fields=("AutoOn",))
+        queue = BlockRule("b5", station="st5", next=("st6",), zone="z", zone_fields=("AutoOn",))
+        samples = [(0, 0, True)] + [(2, 2, True)] + [(3, 2, False)] * 12 + [(3, 2, False, False)]
+        trackers, found = [origin.tracker("p"), queue.tracker("p")], {}
+        for second, (six, five, ready, *auto) in enumerate(samples):
+            values = {("st6", "State"): six, ("st5", "State"): five,
+                      ("noria", "RedyToLoad"): ready, ("st6", "RedyToLoad"): False,
+                      ("z", "AutoOn"): auto[0] if auto else True}
+            for tracker in trackers:
+                rows, snapshot = tracker.update(
+                    datetime(2026, 1, 1) + timedelta(seconds=second),
+                    lambda s, f: values[(s, f)], 2.0)
+                found.update({(row["station"], row["kind"], row["start_ts"]): row for row in rows})
+
+        def durations(station, kind):
+            return [r["duration_s"] for (s, k, _), r in found.items() if (s, k) == (station, kind)]
+
+        self.assertEqual(durations("st6", "bloqueo"), [12.0])
+        self.assertEqual(durations("st6", "atasco"), [11.0])
+        self.assertEqual(durations("st5", "bloqueo"), [])
+
+        # Sin READY2LOAD del destino no hay cobertura (gris), pero el atasco sí se ve
+        unreadable = origin.tracker("p")
+        seen = set()
+        for second in range(13):
+            values = {("st6", "State"): 3, ("noria", "RedyToLoad"): None, ("z", "AutoOn"): True}
+            rows, _ = unreadable.update(datetime(2026, 1, 1) + timedelta(seconds=second),
+                                        lambda s, f: values[(s, f)], 2.0)
+            seen |= {row["kind"] for row in rows}
+        self.assertEqual(seen, {"atasco"})
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "test.db")
+            worker = DBWorker(path)
+            worker.init_db()
+            worker.insert_many([{"_episode": row, "_save_event": False} for row in found.values()])
+            worker.close()
+            totals = []
+            # El periodo empieza a mitad del atranque: solo cuenta la parte de dentro
+            reader = HeatmapReader(path, "2026-01-01 00:00:05.000", "2026-01-01 00:01:00.000",
+                                   dwell_versions={"st6": 2})
+            reader.finished.connect(totals.append)
+            reader.run()
+        data = block_history(totals[0]["st6"]["block"], 3.0)
+        self.assertEqual((data["valid"], data["blocked_s"], round(data["pct"])), (8.0, 5.0, 62))
+        self.assertEqual(
+            block_history_style(totals[0]["st6"]["block"], 3.0, 15.0)[0].name(), "#e74c3c")
+        self.assertEqual(
+            block_history_style(totals[0]["st5"]["block"], 3.0, 15.0)[0].name(), "#2ecc71")
+        self.assertEqual(block_history_style([], 3.0, 15.0)[0].name(), "#a0a0a0")
+
+    def test_analyzer_finds_successors_without_state(self):
+        program = Program.__new__(Program)
+        program.copies = {"ST6": {"NORIA", "AUX"}}
+        program.outputs = {"NORIA.READY2LOAD": [["XIC(Z.AUTO_ON)"]]}
+        program.computes_photo_state = lambda tag: tag == "ST6"
+        program.has = lambda tag, path: tag != "AUX"
+        program.stop_zone = lambda tag: None
+        program.own_zone = lambda tag: "Z"
+        program.zone_mode = lambda tag, zone: ["AutoOn"]
+        self.assertEqual(program.block_rule("ST6"), {
+            "station": "ST6", "next": ["NORIA"], "zone": "Z", "zone_fields": ["AutoOn"],
+            "without_state": ["NORIA"]})
+
     def test_new_plant_folder_loads_proposed_rules_without_station_lists(self):
         with tempfile.TemporaryDirectory() as directory:
             plant = crear("demo", "10.0.0.1", "192.168.0.1", root=Path(directory))
@@ -739,7 +806,11 @@ class TransferRuleTests(unittest.TestCase):
             config = json.loads(path.read_text(encoding="utf-8"))
             config["plcs"][0].update({
                 "dwell_rules": [{"zone": "Z_ZONE", "stations": ["A_ST"]}],
+                "block_rules": [{"zone": "Z_ZONE", "stations": {"A_ST": ["NR"]},
+                                 "without_state": ["NR"]}],
                 "field_templates": {
+                    "State": {"tag": "{name}.STATE", "type": "DINT"},
+                    "RedyToLoad": {"tag": "{name}.READY2LOAD", "type": "BOOL"},
                     "PalletPresent": {"tag": "{name}.PALLET_DATA.PalletPresent", "type": "BOOL"},
                     "AutoOn": {"tag": "{name}.AUTO_ON", "type": "BOOL"},
                     "ZoneOK": {"tag": "{name}.ZONE_OK", "type": "BOOL"},
@@ -748,7 +819,8 @@ class TransferRuleTests(unittest.TestCase):
             path.write_text(json.dumps(config), encoding="utf-8")
             plc = create_plcs_from_config(str(path))[0]
             self.assertEqual({tag.name for tag in plc.tags},
-                             {"A_ST.PALLET_DATA.PalletPresent", "Z_ZONE.AUTO_ON", "Z_ZONE.ZONE_OK"})
+                             {"A_ST.PALLET_DATA.PalletPresent", "Z_ZONE.AUTO_ON", "Z_ZONE.ZONE_OK",
+                              "A_ST.STATE", "NR.READY2LOAD"})
             with self.assertRaises(SystemExit):
                 crear("demo", "10.0.0.1", "192.168.0.1", root=Path(directory))
 
@@ -837,12 +909,13 @@ class TransferRuleTests(unittest.TestCase):
         plc = create_plcs_from_config(PLANT_CONFIG)[0]
         stations = {station.name: station for station in plc.stations}
         self.assertEqual(list(stations["L1_AI2_CC2S1"].fields), ["State"])
-        self.assertEqual(set(stations["L1_AI0_CC1S1"].fields), {"Sequence1", "State"})
+        self.assertEqual(set(stations["L1_AI0_CC1S1"].fields),
+                         {"Sequence1", "State", "RedyToLoad"})
         self.assertEqual(set(stations["L1_AI0_CC1S2"].fields),
                          {"Sequence1", "State", "RedyToLoad", "Loaded"})
         self.assertEqual(stations["L1_CD_ZONE"].fields["AutoOn"].tag, "L1_CD_ZONE.AUTO_ON")
         fast = set(PLCWorker(plc)._groups["fast"])
-        for rule in plc.transfer_rules:
+        for rule in (*plc.transfer_rules, *plc.block_rules):
             for station, field in rule.inputs():
                 self.assertIn(stations[station].fields[field].tag, fast, rule.id)
 
@@ -879,6 +952,8 @@ class TransferRuleTests(unittest.TestCase):
                 for step in range(32):
                     read(step * 500)
                 self.assertEqual(marker.brush().color().name(), "#e74c3c")
+                self.assertIn("ATASCO", marker.toolTip())
+                heatmap.mode_combo.setCurrentIndex(heatmap.mode_combo.findData("conjunto"))
                 self.assertIn("en espera 15.5s", marker.toolTip())
                 self.assertIn("STATE=3", marker.toolTip())
 
@@ -899,6 +974,10 @@ class TransferRuleTests(unittest.TestCase):
                 self.assertFalse(heatmap.live_check.isChecked())
                 self.assertEqual(marker.brush().color().name(), "#e74c3c")
                 self.assertIn("1 esperas, media 15.5s", marker.toolTip())
+                heatmap.mode_combo.setCurrentIndex(heatmap.mode_combo.findData("bloqueo"))
+                self.assertIn("ATASCO x1", marker.toolTip())
+                self.assertIn("L1_KL2_CC4S2 16s", heatmap.status.text())
+                heatmap.mode_combo.setCurrentIndex(heatmap.mode_combo.findData("conjunto"))
                 repeated = heatmap.markers["L1_KL2_CC3"]
                 self.assertGreater(len(repeated.items), 1)
 

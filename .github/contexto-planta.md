@@ -110,6 +110,10 @@ de las fuentes, y aportar:
     crítico si `>= 2.0 * T_base`.
   - **Modo Conjunto:** Toma la severidad máxima entre ocupación/retención y
     tiempo de transferencia.
+  - **Modo Bloqueo (`block_rules`, principal):** paleta retenida con un
+    destino vacío y listo, o atrapada en tránsito (`STATE` 3). Color por el
+    porcentaje de tiempo en automático retenido más allá de `T_base`; rojo
+    directo si hay atasco (`STATE` 3 durante `jam_s` o más).
   - **Estaciones con `transfer_rules` en `plc_config.json`** (Fuenlabrada:
     49 estaciones): el color usa la duración de la espera o de la
     transferencia; verde hasta `T_base` y rojo desde `red_factor` (`3.0`)

@@ -51,7 +51,7 @@ class PLCWorker(QObject):
         stations_by_name = {station.name: station for station in self.plc_def.stations}
         zone_tags.update(
             stations_by_name[station].fields[field].tag
-            for rule in self.plc_def.transfer_rules
+            for rule in (*self.plc_def.transfer_rules, *self.plc_def.block_rules)
             for station, field in rule.inputs()
         )
         self._groups["slow"] = [

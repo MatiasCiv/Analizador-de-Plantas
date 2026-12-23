@@ -81,6 +81,20 @@ visto en Fuenlabrada: comprueba sus equivalentes en cada planta y versión.
 Entrega una tabla con la clasificación de cada estación, la evidencia y el
 recuento de cada grupo.
 
+## Reglas de bloqueo (`block_rules`)
+Además de la regla de color, toda estación que calcule `STATE` con fotocélulas
+escritas lleva una regla de retención, que es la vista principal del mapa.
+`analizar_planta.py` la propone:
+- **Destinos:** copias de `PALLET_DATA` con `COP` y enclavamientos
+  `LOADED`/`LOADING`. Contrástalos con el PFD: las copias manuales o de
+  rechazo pueden añadir destinos falsos.
+- Un destino sin `STATE` va en `without_state` (se usa `READY2LOAD`) y uno sin
+  `READY2LOAD` escrito en `without_ready`. Comprueba que `STATE` se escribe de
+  verdad: en las norias de Fuenlabrada vale siempre 0.
+- Sin destinos solo se detecta la paleta en tránsito; decláralo.
+- Lista las retenciones intencionadas (temporizadores, clasificación,
+  paradas) para interpretarlas; no se excluyen.
+
 ## Estaciones fusionadas
 Una celda del PFD con varios tags suele ser una sola posición física: un
 transportador de rodillos (`CC`) con un `CT` insertado que eleva la paleta

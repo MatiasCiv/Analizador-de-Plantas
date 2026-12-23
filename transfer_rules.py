@@ -69,6 +69,37 @@ class DwellRule:
         return DwellTracker(plc_name, self)
 
 
+@dataclass(frozen=True)
+class BlockRule:
+    """Retención: hay paleta y un destino vacío y listo, o la paleta quedó en tránsito."""
+    id: str
+    station: str
+    next: tuple
+    zone: str
+    zone_fields: tuple = ("AutoOn", "ZoneOK")
+    # Destinos sin READY2LOAD: basta con que estén vacíos
+    without_ready: tuple = ()
+    # Destinos sin STATE (p. ej. norias): libres solo según READY2LOAD
+    without_state: tuple = ()
+    occupied_states: tuple = (1, 2, 3)
+    pallet_states: tuple = (1, 2)
+    transit_states: tuple = (3,)
+    empty_states: tuple = (0,)
+    jam_s: float = 10.0
+    version: int = 1
+
+    def inputs(self):
+        return (
+            (self.station, "State"),
+            *((name, "State") for name in self.next if name not in self.without_state),
+            *((name, "RedyToLoad") for name in self.next if name not in self.without_ready),
+            *((self.zone, field) for field in self.zone_fields),
+        )
+
+    def tracker(self, plc_name):
+        return BlockTracker(plc_name, self)
+
+
 def wait_severity(seconds, base_s, red_factor):
     """0 hasta el tiempo base, lineal hasta 1 en red_factor veces el tiempo base."""
     return min(1.0, max(0.0, (seconds - base_s) / (base_s * (red_factor - 1))))
@@ -309,5 +340,79 @@ class DwellTracker(RuleTracker):
             "status": status,
             "dwell_s": episode["duration_s"] if episode else None,
             "red_factor": rule.red_factor,
+            "max_gap_s": max_gap_s,
+        }
+
+
+class BlockTracker(RuleTracker):
+    """Guarda cada retención completa; el tiempo base se resta al consultar."""
+
+    KINDS = ("bloqueo", "atasco", "paso", "con_paleta", "cobertura_bloqueo")
+
+    def __init__(self, plc_name, rule):
+        super().__init__(plc_name, rule)
+        self.previous = dict.fromkeys(self.KINDS)
+
+    def _blocked(self, state, read):
+        rule = self.rule
+        if state not in rule.occupied_states:
+            return False
+        in_transit = state in rule.transit_states
+        if not rule.next:
+            return in_transit
+        for name in rule.next:
+            if name not in rule.without_state:
+                if read(name, "State") not in rule.empty_states:
+                    continue
+                if in_transit or name in rule.without_ready:
+                    return True
+            elif in_transit:
+                return True
+            if name not in rule.without_ready and read(name, "RedyToLoad"):
+                return True
+        return False
+
+    def update(self, timestamp, read, max_gap_s):
+        rule = self.rule
+        if self.last_ts is not None and timestamp <= self.last_ts:
+            return [], None
+        rows = []
+        if self.last_ts is not None and (timestamp - self.last_ts).total_seconds() > max_gap_s:
+            self._interrupt(rows, "hueco")
+
+        mode = self._zone_mode(read)
+        state = None if mode else read(rule.station, "State")
+        if state not in rule.occupied_states + rule.empty_states:
+            state = None
+        # Si falta cualquier señal no se evalúa: contar solo parte dejaría la estación en verde
+        complete = state is not None and all(
+            read(station, field) is not None for station, field in rule.inputs())
+        blocked = self._blocked(state, read) if complete else None
+        conditions = {
+            "bloqueo": blocked,
+            "atasco": None if state is None else state in rule.transit_states,
+            "paso": state in rule.pallet_states if complete else None,
+            "con_paleta": state in rule.occupied_states if complete else None,
+            "cobertura_bloqueo": True if complete else None,
+        }
+        for kind, condition in conditions.items():
+            self._condition(rows, kind, condition, timestamp, state, mode or "sin_dato")
+        self.last_ts = timestamp
+
+        def duration(kind):
+            episode = self.open.get(kind)
+            return episode["duration_s"] if episode else None
+
+        status = mode or ("sin_dato" if not complete else "bloqueada" if blocked else "libre")
+        # Los pasos normales por STATE 3 no son atascos: solo se guardan los largos
+        rows = [row for row in rows
+                if row["kind"] != "atasco" or row["duration_s"] >= rule.jam_s]
+        return rows, {
+            "station": rule.station,
+            "kind": "bloqueo",
+            "status": status,
+            "blocked_s": duration("bloqueo"),
+            "transit_s": duration("atasco"),
+            "jam_limit_s": rule.jam_s,
             "max_gap_s": max_gap_s,
         }
