@@ -56,6 +56,7 @@ class PLCDefinition:
         base_time_s: float = 5.0,
         map_stations: Optional[dict] = None,
         block_rules: Optional[list] = None,
+        bank_rules: Optional[list] = None,
     ):
         # =============================
         # CONFIGURACIÓN BÁSICA
@@ -74,6 +75,7 @@ class PLCDefinition:
         self.unavailable_stations = unavailable_stations or []
         self.transfer_rules = transfer_rules or []
         self.block_rules = block_rules or []
+        self.bank_rules = bank_rules or []
         self.pfd_path = pfd_path
         self.base_time_s = base_time_s
         self.map_stations = map_stations or {}

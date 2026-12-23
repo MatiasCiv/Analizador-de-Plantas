@@ -114,6 +114,8 @@ de las fuentes, y aportar:
     destino vacío y listo, o atrapada en tránsito (`STATE` 3). Color por el
     porcentaje de tiempo en automático retenido más allá de `T_base`; rojo
     directo si hay atasco (`STATE` 3 durante `jam_s` o más).
+  - **Bancos de reparación (`repair_banks`):** tabla con paletas extraídas
+    (petición completada), devueltas (contador del PLC) y espera por banco.
   - **Estaciones con `transfer_rules` en `plc_config.json`** (Fuenlabrada:
     49 estaciones): el color usa la duración de la espera o de la
     transferencia; verde hasta `T_base` y rojo desde `red_factor` (`3.0`)

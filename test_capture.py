@@ -23,7 +23,7 @@ from herramientas.generar_simulador import build, check
 from herramientas.nueva_planta import crear
 from heatmap import Sample, bucket_contributions, load_map_stations
 from heatmap_ui import (
-    NO_DATA_GREY, HeatmapReader, HeatmapWindow, block_history, block_history_style,
+    NO_DATA_GREY, HeatmapReader, HeatmapWindow, bank_summary, block_history, block_history_style,
     dwell_history_style, history_style, live_style, severity_color,
 )
 from plc_definition import FieldDefinition, PLCDefinition, StationDefinition
@@ -766,6 +766,20 @@ class TransferRuleTests(unittest.TestCase):
             seen |= {row["kind"] for row in rows}
         self.assertEqual(seen, {"atasco"})
 
+        # Sin tránsito (el dato llega antes que la paleta): STATE 3 cuenta como tiempo libre
+        early_data = BlockRule("b3", station="cc3", next=("ct",), zone="z", zone_fields=("AutoOn",),
+                               occupied_states=(1, 2), transit_states=(), version=2).tracker("p")
+        seen = {}
+        for second, state in enumerate([3] * 30 + [2, 2, 3]):
+            values = {("cc3", "State"): state, ("ct", "State"): 0, ("ct", "RedyToLoad"): True,
+                      ("z", "AutoOn"): True}
+            rows, _ = early_data.update(datetime(2026, 1, 1) + timedelta(seconds=second),
+                                        lambda s, f: values[(s, f)], 2.0)
+            seen.update({(row["kind"], row["start_ts"]): row["duration_s"] for row in rows})
+        self.assertEqual({kind: duration for (kind, _), duration in seen.items()},
+                         {"cobertura_bloqueo": 32.0, "bloqueo": 2.0, "paso": 2.0,
+                          "con_paleta": 2.0})
+
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "test.db")
             worker = DBWorker(path)
@@ -785,6 +799,64 @@ class TransferRuleTests(unittest.TestCase):
         self.assertEqual(
             block_history_style(totals[0]["st5"]["block"], 3.0, 15.0)[0].name(), "#2ecc71")
         self.assertEqual(block_history_style([], 3.0, 15.0)[0].name(), "#a0a0a0")
+
+        # Las retenciones medidas con una versión anterior de la regla no se pintan
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "test.db")
+            worker = DBWorker(path)
+            worker.init_db()
+            worker.insert_many([{"_episode": row, "_save_event": False} for row in found.values()])
+            worker.close()
+            totals = []
+            reader = HeatmapReader(path, "2026-01-01 00:00:00.000", "2026-01-01 00:01:00.000",
+                                   block_versions={"st6": 2})
+            reader.finished.connect(totals.append)
+            reader.run()
+        self.assertNotIn("st6", totals[0])
+        self.assertIn("block", totals[0]["st5"])
+
+
+    def test_bank_counts_extractions_and_returns_across_gaps_and_shift_reset(self):
+        plc = create_plcs_from_config(PLANT_CONFIG)[0]
+        rule = plc.bank_rules[0]
+        self.assertTrue({"L1_RL0_RB1.BITS.0", "L1_RL0_RB1_CLASS.palletcounters[0].ACC",
+                         "L1_RL0_RB1_CLASS.plccountprevious"} <= set(PLCWorker(plc)._groups["fast"]))
+        samples = [
+            (0, False, 5, 40),
+            (1, True, 5, 40), (2, True, 7, 40),    # dos devueltas mientras espera
+            (3, False, 7, 40),                     # extracción tras 2 s de espera
+            (4, True, 7, 40), (5, None, None, None),
+            (60, False, 9, 40),                    # extracción y 2 devueltas tras un hueco
+            (61, False, 1, 12),                    # cambio de turno: 12 - 9 más 1 nueva
+        ]
+        tracker, events, coverage = rule.tracker("p"), [], {}
+        for second, *values in samples:
+            read = dict(zip(("BankRequest", "BankReturned", "BankReturnedPrevious"), values))
+            rows, snapshot = tracker.update(
+                datetime(2026, 1, 1) + timedelta(seconds=second), lambda s, f: read[f], 2.0)
+            events += [row for row in rows if "bank" in row]
+            coverage.update({row["start_ts"]: row for row in rows if "bank" not in row})
+        self.assertEqual([(e["kind"], e["quantity"], e["wait_s"]) for e in events], [
+            ("devuelta", 2, None), ("extraida", 1, 2.0), ("extraida", 1, None),
+            ("devuelta", 2, None), ("devuelta", 4, None)])
+        self.assertEqual((snapshot["extracted"], snapshot["returned"]), (2, 8))
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "test.db")
+            worker = DBWorker(path)
+            worker.init_db()
+            worker.insert_many(
+                [{"_bank": event, "_save_event": False} for event in events]
+                + [{"_episode": row, "_save_event": False} for row in coverage.values()])
+            worker.close()
+            totals = []
+            reader = HeatmapReader(path, "2026-01-01 00:00:00.000", "2026-01-01 00:02:00.000")
+            reader.finished.connect(totals.append)
+            reader.run()
+        data = bank_summary(totals[0][rule.station])
+        self.assertEqual((data["extracted"], data["returned"], data["wait_mean"]), (2, 8, 2.0))
+        self.assertEqual(data["extracted_h"], 2 * 3600 / 5)
+        self.assertIsNone(bank_summary({}))
 
     def test_analyzer_finds_successors_without_state(self):
         program = Program.__new__(Program)

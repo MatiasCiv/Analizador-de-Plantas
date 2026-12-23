@@ -10,7 +10,8 @@ from PySide6.QtCore import QDateTime, QObject, QThread, QTimer, Qt, Signal, Slot
 from PySide6.QtGui import QBrush, QColor, QImage, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox,  QDateTimeEdit, QDoubleSpinBox, QGraphicsScene, QGraphicsView,
-    QHBoxLayout, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget,
+    QHBoxLayout, QHeaderView, QLabel, QMainWindow, QPushButton, QTableWidget, QTableWidgetItem,
+    QVBoxLayout, QWidget,
 )
 
 from heatmap import (
@@ -226,16 +227,36 @@ def block_history_style(episodes, base_time_s, scale_pct):
     return color, " | ".join(parts)
 
 
+def bank_summary(data):
+    """Totales de un banco en el periodo; None si no se leyeron sus señales."""
+    valid = data.get("bank_valid", 0.0)
+    events = data.get("bank", [])
+    if valid <= 0 and not events:
+        return None
+    extracted = sum(quantity for kind, quantity, _ in events if kind == "extraida")
+    returned = sum(quantity for kind, quantity, _ in events if kind == "devuelta")
+    waits = [wait for kind, _, wait in events if kind == "extraida" and wait is not None]
+    return {
+        "extracted": extracted,
+        "returned": returned,
+        "extracted_h": extracted * 3600 / valid if valid > 0 else None,
+        "returned_h": returned * 3600 / valid if valid > 0 else None,
+        "wait_mean": sum(waits) / len(waits) if waits else None,
+        "wait_max": max(waits, default=None),
+    }
+
+
 class HeatmapReader(QObject):
     finished = Signal(object)
     error = Signal(str)
 
-    def __init__(self, path, start, end, maps=None, dwell_versions=None):
+    def __init__(self, path, start, end, maps=None, dwell_versions=None, block_versions=None):
         super().__init__()
         self.path = path
         self.start = start
         self.end = end
         self.dwell_versions = dwell_versions or {}
+        self.block_versions = block_versions or {}
         self.plcs = [name for name, stations in (maps or {}).items() if stations]
         self.map_stations = {name for stations in (maps or {}).values() for name in stations}
 
@@ -326,7 +347,8 @@ class HeatmapReader(QObject):
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='heatmap_episodes'"
                 ).fetchone():
                     # Los tramos que cruzan el inicio del periodo cuentan recortados
-                    overlapping = ", ".join(f"'{kind}'" for kind in ("cobertura", *BLOCK_KINDS))
+                    overlapping = ", ".join(
+                        f"'{kind}'" for kind in ("cobertura", "cobertura_banco", *BLOCK_KINDS))
                     episode_rows = conn.execute(f"""
                         SELECT plc, station, kind, duration_s, status, close_reason, rule_version,
                                start_ts, end_ts
@@ -338,21 +360,36 @@ class HeatmapReader(QObject):
                          start_ts, end_ts) in episode_rows:
                         blocking = kind in BLOCK_KINDS
                         # No mezclar en una media estancias medidas con definiciones distintas
-                        if not blocking and self.dwell_versions.get(station, version) != version:
+                        versions = self.block_versions if blocking else self.dwell_versions
+                        if versions.get(station, version) != version:
                             continue
                         entry = totals.setdefault(
                             station, {"valid": 0.0, "occupied": 0.0, "tx_seconds": 0.0, "tx_count": 0}
                         )
-                        if blocking:
+                        if blocking or kind == "cobertura_banco":
                             if start_ts < self.start or end_ts > self.end:
                                 duration = max(0.0, (
                                     datetime.fromisoformat(min(end_ts, self.end))
                                     - datetime.fromisoformat(max(start_ts, self.start))
                                 ).total_seconds())
+                        if blocking:
                             entry.setdefault("block", []).append((kind, duration, start_ts))
+                        elif kind == "cobertura_banco":
+                            entry["bank_valid"] = entry.get("bank_valid", 0.0) + duration
                         else:
                             entry.setdefault("episodes", []).append(
                                 (kind, duration, status, reason))
+
+                if conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='bank_events'"
+                ).fetchone():
+                    for bank, kind, quantity, wait in conn.execute(
+                            "SELECT bank, kind, quantity, wait_s FROM bank_events "
+                            "WHERE ts >= ? AND ts <= ?", (self.start, self.end)):
+                        entry = totals.setdefault(
+                            bank, {"valid": 0.0, "occupied": 0.0, "tx_seconds": 0.0, "tx_count": 0}
+                        )
+                        entry.setdefault("bank", []).append((kind, quantity, wait))
 
                 self.finished.emit(totals)
         except (sqlite3.Error, ValueError, TypeError) as exc:
@@ -361,7 +398,7 @@ class HeatmapReader(QObject):
 
 class HeatmapWindow(QMainWindow):
     def __init__(self, db_path, rules=(), pfd_path=None, base_time_s=5.0, maps=None,
-                 block_rules=()):
+                 block_rules=(), bank_rules=()):
         super().__init__()
         self.db_path = db_path
         self.maps = maps or {}
@@ -370,6 +407,7 @@ class HeatmapWindow(QMainWindow):
         }
         self.rules = {rule.station: rule for _, rule in rules}
         self.block_rules = {rule.station: rule for _, rule in block_rules}
+        self.banks = {rule.station: rule for _, rule in bank_rules}
         self.live = {}
         self.thread = None
         self.reader = None
@@ -485,6 +523,22 @@ class HeatmapWindow(QMainWindow):
         legend_label.setWordWrap(True)
         layout.addWidget(legend_label)
 
+        self.bank_table = None
+        if self.banks:
+            headers = ["Banco", "LP", "Extraídas", "Extraídas/h", "Devueltas", "Devueltas/h",
+                       "Espera media / máx.", "Petición"]
+            self.bank_title = QLabel()
+            layout.addWidget(self.bank_title)
+            self.bank_table = QTableWidget(len(self.banks), len(headers))
+            self.bank_table.setHorizontalHeaderLabels(headers)
+            self.bank_table.verticalHeader().setVisible(False)
+            self.bank_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+            self.bank_table.setEditTriggers(QTableWidget.NoEditTriggers)
+            self.bank_table.setFixedHeight(30 + 24 * len(self.banks))
+            for row in range(len(self.banks)):
+                self.bank_table.setRowHeight(row, 24)
+            layout.addWidget(self.bank_table)
+
         self.scene = QGraphicsScene(self)
         self.view = QGraphicsView(self.scene)
         self.view.setDragMode(QGraphicsView.ScrollHandDrag)
@@ -496,7 +550,8 @@ class HeatmapWindow(QMainWindow):
             self.markers = render_xlsx_to_scene(
                 xlsx_path=pfd_path,
                 scene=self.scene,
-                known_stations=set(self.map_stations) | set(self.rules) | set(self.block_rules),
+                known_stations=(set(self.map_stations) | set(self.rules) | set(self.block_rules)
+                                | set(self.banks)),
                 default_station_color=NO_DATA_GREY,
             )
         else:
@@ -644,8 +699,45 @@ class HeatmapWindow(QMainWindow):
         self.paint_cells()
         self.show_detail()
 
+    def _paint_banks(self):
+        live = self.live_check.isChecked()
+        self.bank_title.setText(
+            "Bancos de reparación: " + ("en vivo, desde que se conectó" if live
+                                        else "periodo seleccionado"))
+        for row, (name, rule) in enumerate(sorted(self.banks.items())):
+            rates = waits = request = "-"
+            extracted = returned = "sin dato"
+            if live:
+                snapshot, received = self.live.get(("banco", name), (None, 0.0))
+                if snapshot and time.monotonic() - received <= snapshot["max_gap_s"] + 1:
+                    if snapshot["status"] != "sin_dato":
+                        extracted, returned = str(snapshot["extracted"]), str(snapshot["returned"])
+                        waiting = snapshot["waiting_s"]
+                        request = ("no" if not snapshot["requested"] else
+                                   "sí" if waiting is None else f"sí, {waiting:.0f}s")
+                extracted_h = returned_h = rates
+            else:
+                data = bank_summary(self.last_totals.get(name, {}))
+                extracted_h = returned_h = rates
+                if data:
+                    extracted, returned = str(data["extracted"]), str(data["returned"])
+                    if data["extracted_h"] is not None:
+                        extracted_h = f"{data['extracted_h']:.0f}"
+                        returned_h = f"{data['returned_h']:.0f}"
+                    if data["wait_mean"] is not None:
+                        waits = f"{data['wait_mean']:.0f}s / {data['wait_max']:.0f}s"
+            values = [name, rule.lp, extracted, extracted_h, returned, returned_h, waits, request]
+            for column, value in enumerate(values):
+                self.bank_table.setItem(row, column, QTableWidgetItem(value))
+            marker = self.markers.get(name)
+            if marker:
+                marker.setBrush(QBrush(NOT_EVALUABLE_GREY))
+                marker.setToolTip(f"{name} | extraídas: {extracted} | devueltas: {returned}")
+
     def paint_cells(self):
         """Cada celda toma el peor color de las estaciones fusionadas en ella."""
+        if self.bank_table is not None:
+            self._paint_banks()
         for item, names in self.cells:
             markers = [self.markers[name] for name in names]
             visible = [marker for marker in markers if marker.isVisible()]
@@ -680,6 +772,7 @@ class HeatmapWindow(QMainWindow):
             self.maps,
             {name: rule.version for name, rule in self.rules.items()
              if isinstance(rule, DwellRule)},
+            {name: rule.version for name, rule in self.block_rules.items()},
         )
         self.reader.moveToThread(self.thread)
         self.thread.started.connect(self.reader.run)

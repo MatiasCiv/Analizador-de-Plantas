@@ -8,7 +8,7 @@ from plc_definition import (
     FieldDefinition,
 )
 from heatmap import load_map_stations
-from transfer_rules import BlockRule, DwellRule, TransferRule
+from transfer_rules import BankRule, BlockRule, DwellRule, TransferRule
 
 
 class PLCConfigError(Exception):
@@ -53,6 +53,14 @@ def _parse_block_rules(plc_cfg) -> list:
     return rules
 
 
+def _parse_bank_rules(plc_cfg) -> list:
+    try:
+        return [BankRule(id=f"banco_{cfg['station'].lower()}", **cfg)
+                for cfg in plc_cfg.get("repair_banks", [])]
+    except (TypeError, KeyError, AttributeError) as error:
+        raise PLCConfigError(f"Banco inválido: {error}")
+
+
 def _add_rule_only_stations(plc_cfg, rules, stations):
     """
     Completa lo que las reglas piden leer en las estaciones de rule_only_stations y
@@ -64,6 +72,8 @@ def _add_rule_only_stations(plc_cfg, rules, stations):
             names |= {rule.station, rule.zone}
         elif isinstance(rule, BlockRule):
             names |= {rule.station, rule.zone, *rule.next}
+        elif isinstance(rule, BankRule):
+            names.add(rule.station)
     templates = plc_cfg.get("field_templates", {})
     defined = {cfg.get("name"): cfg.get("fields", {}) for cfg in plc_cfg.get("stations", [])}
     by_name = {station.name: station for station in stations}
@@ -203,7 +213,8 @@ def create_plcs_from_config(path: str) -> List[PLCDefinition]:
 
         rules = _parse_rules(plc_cfg)
         block_rules = _parse_block_rules(plc_cfg)
-        _add_rule_only_stations(plc_cfg, rules + block_rules, stations)
+        bank_rules = _parse_bank_rules(plc_cfg)
+        _add_rule_only_stations(plc_cfg, rules + block_rules + bank_rules, stations)
 
         map_stations = {}
         if plc_cfg.get("map_file"):
@@ -225,6 +236,7 @@ def create_plcs_from_config(path: str) -> List[PLCDefinition]:
                 slow_refresh_ms=slow_refresh_ms,
                 transfer_rules=_validate_rules(rules, stations),
                 block_rules=_validate_rules(block_rules, stations),
+                bank_rules=_validate_rules(bank_rules, stations),
                 pfd_path=pfd_path,
                 base_time_s=float(base_time_s),
                 map_stations=map_stations,

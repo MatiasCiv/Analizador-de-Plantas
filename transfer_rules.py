@@ -100,6 +100,25 @@ class BlockRule:
         return BlockTracker(plc_name, self)
 
 
+BANK_FIELDS = ("BankRequest", "BankReturned", "BankReturnedPrevious")
+
+
+@dataclass(frozen=True)
+class BankRule:
+    """Banco de reparación: extracciones por su petición y devoluciones por su contador."""
+    id: str
+    station: str
+    lp: str = ""
+    zone: str = None
+    version: int = 1
+
+    def inputs(self):
+        return tuple((self.station, field) for field in BANK_FIELDS)
+
+    def tracker(self, plc_name):
+        return BankTracker(plc_name, self)
+
+
 def wait_severity(seconds, base_s, red_factor):
     """0 hasta el tiempo base, lineal hasta 1 en red_factor veces el tiempo base."""
     return min(1.0, max(0.0, (seconds - base_s) / (base_s * (red_factor - 1))))
@@ -382,7 +401,7 @@ class BlockTracker(RuleTracker):
 
         mode = self._zone_mode(read)
         state = None if mode else read(rule.station, "State")
-        if state not in rule.occupied_states + rule.empty_states:
+        if state not in (0, 1, 2, 3):
             state = None
         # Si falta cualquier señal no se evalúa: contar solo parte dejaría la estación en verde
         complete = state is not None and all(
@@ -414,5 +433,79 @@ class BlockTracker(RuleTracker):
             "blocked_s": duration("bloqueo"),
             "transit_s": duration("atasco"),
             "jam_limit_s": rule.jam_s,
+            "max_gap_s": max_gap_s,
+        }
+
+
+class BankTracker(RuleTracker):
+    """La petición solo se libera al completar la extracción; el contador acumula las devueltas."""
+
+    def __init__(self, plc_name, rule):
+        super().__init__(plc_name, rule)
+        self.previous = {"cobertura_banco": None}
+        self.request = None
+        self.request_read = False
+        self.request_since = None
+        self.counter = None
+        self.extracted = 0
+        self.returned = 0
+
+    def _event(self, kind, timestamp, quantity, wait_s=None):
+        return {"plc": self.plc_name, "bank": self.rule.station, "kind": kind,
+                "ts": _text(timestamp), "quantity": quantity, "wait_s": wait_s}
+
+    def update(self, timestamp, read, max_gap_s):
+        rule = self.rule
+        if self.last_ts is not None and timestamp <= self.last_ts:
+            return [], None
+        rows = []
+        if self.last_ts is not None and (timestamp - self.last_ts).total_seconds() > max_gap_s:
+            self._interrupt(rows, "hueco")
+            self.request_read, self.request_since = False, None
+        request, returned, previous = (read(rule.station, field) for field in BANK_FIELDS)
+        complete = None not in (request, returned, previous)
+        self._condition(rows, "cobertura_banco", True if complete else None, timestamp,
+                        "leida", "sin_dato")
+
+        if request is None:
+            self.request_since = None
+        elif request:
+            # Solo se mide la espera si se ha visto empezar
+            if self.request_read and not self.request:
+                self.request_since = timestamp
+            self.request = True
+        else:
+            # Aunque haya huecos, 1 -> 0 es una extracción: nada más libera la petición
+            if self.request:
+                wait = ((timestamp - self.request_since).total_seconds()
+                        if self.request_since else None)
+                rows.append(self._event("extraida", timestamp, 1, wait))
+                self.extracted += 1
+            self.request, self.request_since = False, None
+        self.request_read = request is not None
+
+        if returned is not None and previous is not None:
+            if self.counter is not None:
+                last, last_previous = self.counter
+                # El cambio de turno pone el contador a cero y pasa el total a previous
+                if returned < last or previous != last_previous:
+                    delta = max(0, previous - last) + returned
+                else:
+                    delta = returned - last
+                if delta > 0:
+                    rows.append(self._event("devuelta", timestamp, delta))
+                    self.returned += delta
+            self.counter = (returned, previous)
+        self.last_ts = timestamp
+
+        return rows, {
+            "station": rule.station,
+            "kind": "banco",
+            "status": "leyendo" if complete else "sin_dato",
+            "extracted": self.extracted,
+            "returned": self.returned,
+            "requested": request,
+            "waiting_s": ((timestamp - self.request_since).total_seconds()
+                          if request and self.request_since else None),
             "max_gap_s": max_gap_s,
         }

@@ -259,6 +259,7 @@ class DBWorker(QObject):
 
             self.cursor.executemany(sql, values)
             self._save_episodes([r["_episode"] for r in records if "_episode" in r])
+            self._save_bank_events([r["_bank"] for r in records if "_bank" in r])
             self.cursor.executemany("""
                 INSERT INTO heatmap_buckets
                     (capture_id, capture_started, plc, station, bucket_start,
@@ -316,6 +317,27 @@ class DBWorker(QObject):
                 close_reason = excluded.close_reason,
                 state_seconds = excluded.state_seconds
         """, [dict(episode, capture_id=self.capture_id) for episode in episodes])
+
+    def _save_bank_events(self, events):
+        if not events:
+            return
+        self.cursor.execute("""
+            CREATE TABLE IF NOT EXISTS bank_events (
+                capture_id TEXT NOT NULL,
+                plc TEXT NOT NULL,
+                bank TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                ts TEXT NOT NULL,
+                quantity INTEGER NOT NULL,
+                wait_s REAL,
+                PRIMARY KEY (capture_id, plc, bank, kind, ts)
+            )
+        """)
+        self.cursor.executemany("""
+            INSERT OR REPLACE INTO bank_events VALUES (
+                :capture_id, :plc, :bank, :kind, :ts, :quantity, :wait_s
+            )
+        """, [dict(event, capture_id=self.capture_id) for event in events])
 
     def close(self):
         self.ready = False

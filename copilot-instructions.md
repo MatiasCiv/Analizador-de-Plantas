@@ -210,9 +210,8 @@ CONFIGURACIÓN POR PLANTA Y PILOTO DE REGLAS (FUENLABRADA):
   aprobado por el usuario): retenida si tiene paleta (`STATE` 1/2/3) y un
   destino está vacío y con `READY2LOAD`, o vacío con la paleta en tránsito
   (`STATE` 3). Destinos sin `STATE` (norias, etc., `without_state`) cuentan
-  libres por `READY2LOAD` o si la paleta está en tránsito. Las 4 sin destino
-  identificado solo cuentan el tránsito.
-  - `bloqueo % = Σ max(0, retención - T_base) / tiempo válido en automático`.
+  libres por `READY2LOAD` o si la paleta está en tránsito. Las 3 sin destino
+  identificado solo cuentan el tránsito.  - `bloqueo % = Σ max(0, retención - T_base) / tiempo válido en automático`.
     Se guardan las retenciones completas: `T_base` (admite 0) y el porcentaje
     que se pinta en rojo (15 %) se cambian después de capturar.
   - **Atasco:** `STATE` 3 durante `jam_s` (10 s) o más pinta rojo.
@@ -222,7 +221,24 @@ CONFIGURACIÓN POR PLANTA Y PILOTO DE REGLAS (FUENLABRADA):
     se conservan.
   - Incluye retenciones intencionadas por software (dosificación, espera de
     clasificación): no implican avería. Con dos destinos basta uno libre.
-    `L1_RL0_CC3` sale muy alta y está pendiente de confirmar en la línea.
+  - `L1_RL0_CC3` (versión 2) solo cuenta la fotocélula (`STATE` 1/2) con
+    destino `L1_RL0_CT2`, sin tránsito ni atasco: recibe el dato cuando la
+    paleta sale de la estación anterior y `STATE` 3 duraba unos 20 s en mediana,
+    lo que generaba atascos falsos. Pendiente de confirmar en la línea; no
+    detectará una paleta perdida en ese trayecto.
+  - El histórico solo pinta retenciones de la versión vigente de cada regla.
+- **Bancos de reparación** (`repair_banks`, RB1-RB6 con su LP 2, 4, 6-9):
+  - **Extraídas de la línea:** `RBn.BITS.0` (petición con `PB01`) pasa de 1 a
+    0. Solo se libera con el plato del LP arriba y el sensor libre 3 s. No hay
+    contador en el PLC: sin conexión se pierden (un 1 → 0 a través de un hueco
+    cuenta una). La espera se mide si se ve empezar la petición.
+  - **Devueltas a la línea** (por los RC, incluidas las traídas de fuera):
+    incrementos de `RBn_CLASS.palletcounters[0].ACC`. El cambio de turno lo
+    pone a cero y pasa el total a `plccountprevious`; dos reinicios sin
+    conexión no se recuperan.
+  - Devueltas menos extraídas no equivale a paletas externas. Se guarda en la
+    tabla `bank_events`. El simulador no cubre estas señales. Sin validar en
+    planta.
 - **Permanencia** (`dwell_rules`, 74 estaciones sin regla de transferencia):
   tiempo que hay paleta, solo con el modo de zona que gobierna su secuencia
   (`AUTO_ON` y `ZONE_OK`, `AUTO_ON` o `AUTO_RUN`).

@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from plc_factory import create_plcs_from_config  # noqa: E402
-from transfer_rules import DwellRule  # noqa: E402
+from transfer_rules import BANK_FIELDS, DwellRule  # noqa: E402
 
 # Tiempos en ms dentro de cada bloque; hay un bloque por grupo de reglas
 BLOCK = 108000
@@ -46,10 +46,12 @@ SHARED_RULE_SETTINGS = ("start_sequences", "active_sequences", "confirm_station"
 
 
 def station_layout(plc):
-    """{tag raíz: {campo de la app: (miembros, tipo)}} de todo lo que lee la app."""
+    """{tag raíz: {campo de la app: (miembros, tipo)}} de lo que lee la app, salvo bancos."""
     layout = defaultdict(dict)
     for station in plc.stations:
         for field, definition in station.fields.items():
+            if field in BANK_FIELDS:
+                continue
             if ":" in definition.tag:
                 raise SystemExit(f"Tags de programa no soportados: {definition.tag}")
             root, path = definition.tag.split(".", 1)
@@ -388,7 +390,11 @@ def check(root, plc):
             elif not member.startswith("ZZ_"):
                 yield member
 
+    bank_tags = {definition.tag for station in plc.stations
+                 for field, definition in station.fields.items() if field in BANK_FIELDS}
     for definition in plc.tags:
+        if definition.name in bank_tags:
+            continue
         parts = definition.name.split(".")
         dtype = controller[parts[0]]
         for part in parts[1:]:

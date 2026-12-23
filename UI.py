@@ -57,7 +57,7 @@ class MainWindow(QMainWindow):
         self.entity_context = {}
         self.trackers = {
             plc.name: [rule.tracker(plc.name)
-                       for rule in (*plc.transfer_rules, *plc.block_rules)]
+                       for rule in (*plc.transfer_rules, *plc.block_rules, *plc.bank_rules)]
             for plc in self.plcs
         }
         self.live_snapshots = {}
@@ -473,12 +473,13 @@ class MainWindow(QMainWindow):
                 3 * (plc.refresh_ms + max(latency or 0, 0)) / 1000,
             )
             for row in rows:
-                self.fifo.push({"_episode": row, "_save_event": False})
+                record = "_bank" if "bank" in row else "_episode"
+                self.fifo.push({record: row, "_save_event": False})
             if snapshot:
                 # La retención convive con la regla de color de la misma estación
                 key = snapshot["station"]
-                if snapshot.get("kind") == "bloqueo":
-                    key = ("bloqueo", key)
+                if snapshot.get("kind") in ("bloqueo", "banco"):
+                    key = (snapshot["kind"], key)
                 snapshots[key] = snapshot
 
         if snapshots:
@@ -582,6 +583,7 @@ class MainWindow(QMainWindow):
                 base_time_s=self.plcs[0].base_time_s if self.plcs else 5.0,
                 maps={plc.name: plc.map_stations for plc in self.plcs},
                 block_rules=[(plc.name, rule) for plc in self.plcs for rule in plc.block_rules],
+                bank_rules=[(plc.name, rule) for plc in self.plcs for rule in plc.bank_rules],
             )
             self.heatmap_window.update_live(self.live_snapshots)
         except FileNotFoundError as error:
