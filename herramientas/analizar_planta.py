@@ -2,7 +2,7 @@
 Analiza el L5X exportado y el PFD de una planta y propone sus reglas de mapa.
 No modifica la configuración ni se conecta a ningún PLC.
 
-    python herramientas/analizar_planta.py <planta> [--comparar]
+    python herramientas/analizar_planta.py <planta> [--comparar] [--aplicar]
 
 Genera en tmp_l5x/<planta>/: propuesta.json (reglas para plc_config.json) e
 informe.txt (clasificación de cada tag del plano y celdas fusionadas).
@@ -241,6 +241,30 @@ class Program:
                 rule[key] = missing
         return rule
 
+    def banks(self):
+        """[(banco, LP, contador de devueltas)] según su petición y su contador."""
+        found = []
+        for target, paths in self.outputs.items():
+            match = re.fullmatch(r"(\w+)\.BITS\.0", target)
+            if not match:
+                continue
+            bank = match.group(1)
+            metric = f"{bank}_CLASS"
+            stations = set(re.findall(r"XIO\((\w+)\.PE01\)", "".join(map("".join, paths))))
+            if len(stations) != 1 or not self.has(metric, "plccountprevious"):
+                continue
+            # El contador sube con un CTU propio o es la suma de los contadores por tipo
+            if any(n == "CTU" and a.startswith(f"{metric}.palletcounters[0],")
+                   for n, a, _ in self.instructions):
+                counter = "palletcounters[0].ACC"
+            elif any(n == "ADD" and a.endswith(f",{metric}.plccountcurrent")
+                     for n, a, _ in self.instructions):
+                counter = "plccountcurrent"
+            else:
+                continue
+            found.append((bank, stations.pop(), counter))
+        return sorted(found)
+
     def single_source(self, output, member):
         paths = self.outputs.get(output, [])
         if len(paths) == 1 and len(paths[0]) == 1:
@@ -394,11 +418,21 @@ def group_blocks(blocks):
     return [groups[key] for key in sorted(groups)]
 
 
-def proposal(transfer, dwell, configured, blocks=()):
+def proposal(transfer, dwell, configured, blocks=(), banks=()):
     groups = defaultdict(list)
     for station, (group, _) in dwell.items():
         groups[group].append(station)
     needed = {n for r in transfer for n in (r["previous"], r["station"], r["next"], r["zone"])}
+    templates = dict(TEMPLATES)
+    counters = {counter for _, _, counter in banks}
+    if len(counters) > 1:
+        raise SystemExit(f"Los bancos usan contadores distintos: {counters}")
+    if counters:
+        templates.update({
+            "BankRequest": ("{name}.BITS.0", "BOOL"),
+            "BankReturned": (f"{{name}}_CLASS.{counters.pop()}", "DINT"),
+            "BankReturnedPrevious": ("{name}_CLASS.plccountprevious", "DINT"),
+        })
     return {
         "transfer_rules": transfer,
         "dwell_rules": [
@@ -408,8 +442,9 @@ def proposal(transfer, dwell, configured, blocks=()):
             for (zone, mode, signals), stations in sorted(groups.items())
         ],
         "block_rules": group_blocks(blocks),
+        "repair_banks": [{"station": bank, "lp": station} for bank, station, _ in banks],
         "field_templates": {name: {"tag": tag, "type": kind}
-                            for name, (tag, kind) in TEMPLATES.items()},
+                            for name, (tag, kind) in templates.items()},
         "rule_only_stations": sorted(needed - configured),
     }
 
@@ -451,10 +486,26 @@ def compare(current, proposed):
     print("\n".join(differences))
 
 
+def apply(config_path, proposed, drawing):
+    """Copia la propuesta a una planta sin reglas; nunca sustituye las existentes."""
+    if not config_path.exists():
+        raise SystemExit("Crea antes la planta con herramientas/nueva_planta.py")
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    plc = config["plcs"][0]
+    if any(plc.get(key) for key in
+           ("transfer_rules", "dwell_rules", "block_rules", "repair_banks")):
+        raise SystemExit("La planta ya tiene reglas: usa --comparar y edítalas a mano.")
+    plc.update(proposed)
+    config["general"]["pfd_xlsx"] = drawing.name
+    config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     parser.add_argument("planta")
     parser.add_argument("--comparar", action="store_true")
+    parser.add_argument("--aplicar", action="store_true",
+                        help="escribe la propuesta en plc_config.json si aún no tiene reglas")
     args = parser.parse_args()
 
     plant = ROOT / "plantas" / args.planta
@@ -476,17 +527,21 @@ def main():
     cells = pfd_cells(drawings[0], program.tags)
     drawn, transfer, dwell, rejected = analyse(program, cells)
     configured = {s["name"] for s in plc.get("stations", []) if s.get("enabled", True)}
+    banks = program.banks()
     proposed = proposal(transfer, dwell, configured,
-                        [rule for rule in map(program.block_rule, drawn) if rule])
+                        [rule for rule in map(program.block_rule, drawn) if rule], banks)
 
     (folder / "propuesta.json").write_text(json.dumps(proposed, indent=2), encoding="utf-8")
     (folder / "informe.txt").write_text(
         report(program, cells, drawn, transfer, dwell, rejected), encoding="utf-8")
     print(f"{len(transfer)} con regla, {len(dwell)} con permanencia, {len(rejected)} sin color, "
-          f"{sum(len(g['stations']) for g in proposed['block_rules'])} evaluables para bloqueo. "
-          f"Ver {folder}")
+          f"{sum(len(g['stations']) for g in proposed['block_rules'])} evaluables para bloqueo, "
+          f"{len(banks)} bancos de reparación. Ver {folder}")
     if args.comparar:
         compare(plc, proposed)
+    if args.aplicar:
+        apply(config_path, proposed, drawings[0])
+        print(f"Propuesta escrita en {config_path}: revísala antes de usarla.")
 
 
 if __name__ == "__main__":

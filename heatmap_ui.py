@@ -538,6 +538,13 @@ class HeatmapWindow(QMainWindow):
             for row in range(len(self.banks)):
                 self.bank_table.setRowHeight(row, 24)
             layout.addWidget(self.bank_table)
+            # Oculta por defecto para dejar el plano a la vista
+            self.bank_button = QPushButton("Bancos de reparación")
+            self.bank_button.setCheckable(True)
+            for widget in (self.bank_title, self.bank_table):
+                widget.hide()
+                self.bank_button.toggled.connect(widget.setVisible)
+            selection.addWidget(self.bank_button)
 
         self.scene = QGraphicsScene(self)
         self.view = QGraphicsView(self.scene)

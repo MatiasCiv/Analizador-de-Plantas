@@ -29,7 +29,12 @@ proyecto para no leer el programa entero:
    propón el cambio.
 4. Incluye en el Contrato de Transferencia la propuesta revisada, con IP,
    `pfd_xlsx` y ámbito (`Controller` o `Program:`), para que
-   `Desarrollador de aplicación` la aplique tras la aprobación del usuario.
+   `Desarrollador de aplicación` la aplique tras la aprobación del usuario:
+   `analizar_planta.py <planta> --aplicar` la escribe en una planta sin
+   reglas (no sustituye las existentes).
+5. Revisa los bancos de reparación (`repair_banks`) en cada planta: la
+   herramienta los detecta por su petición y su contador, pero qué cuenta ese
+   contador se comprueba en la lógica (difiere entre Fuenlabrada y Sevilla).
 
 ## Asignación de reglas por estación
 Clasifica cada estación del PFD, sin dejar ninguna sin explicar. Decide

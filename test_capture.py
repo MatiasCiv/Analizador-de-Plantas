@@ -18,7 +18,7 @@ from PySide6.QtCore import QDateTime, Qt
 
 import UI
 from db_worker import DBWorker
-from herramientas.analizar_planta import Program
+from herramientas.analizar_planta import Program, apply
 from herramientas.generar_simulador import build, check
 from herramientas.nueva_planta import crear
 from heatmap import Sample, bucket_contributions, load_map_stations
@@ -858,6 +858,26 @@ class TransferRuleTests(unittest.TestCase):
         self.assertEqual(data["extracted_h"], 2 * 3600 / 5)
         self.assertIsNone(bank_summary({}))
 
+    def test_analyzer_detects_banks_and_never_overwrites_existing_rules(self):
+        program = Program.__new__(Program)
+        program.outputs = {"RB1.BITS.0": [["XIC(RB1.PB01)"],
+                                          ["XIC(RB1.BITS.0)", "XIO(LP2.PE01)"]],
+                           "OTHER.BITS.0": [["XIC(X.PE01)"]]}
+        program.has = lambda tag, path: True
+        program.instructions = [("ADD", "a,b,RB1_CLASS.plccountcurrent", [])]
+        self.assertEqual(program.banks(), [("RB1", "LP2", "plccountcurrent")])
+        program.instructions.append(("CTU", "RB1_CLASS.palletcounters[0],?,?", []))
+        self.assertEqual(program.banks(), [("RB1", "LP2", "palletcounters[0].ACC")])
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = crear("demo", "10.0.0.1", "192.168.0.1", root=Path(directory)) / "plc_config.json"
+            apply(path, {"dwell_rules": [{"zone": "Z", "stations": ["A"]}]}, Path("plano.xlsx"))
+            written = path.read_text(encoding="utf-8")
+            self.assertEqual(json.loads(written)["general"]["pfd_xlsx"], "plano.xlsx")
+            with self.assertRaises(SystemExit):
+                apply(path, {"dwell_rules": []}, Path("otro.xlsx"))
+            self.assertEqual(path.read_text(encoding="utf-8"), written)
+
     def test_analyzer_finds_successors_without_state(self):
         program = Program.__new__(Program)
         program.copies = {"ST6": {"NORIA", "AUX"}}
@@ -1008,6 +1028,11 @@ class TransferRuleTests(unittest.TestCase):
                 window.open_heatmap()
                 heatmap = window.heatmap_window
                 marker = heatmap.markers["L1_KL2_CC4S2"]
+                self.assertTrue(heatmap.bank_table.isHidden())
+                heatmap.bank_button.setChecked(True)
+                self.assertFalse(heatmap.bank_table.isHidden())
+                heatmap.bank_button.setChecked(False)
+                self.assertTrue(heatmap.bank_table.isHidden())
                 self.assertEqual(marker.brush().color().name(), "#a0a0a0")
 
                 def read(millisecond, **overrides):

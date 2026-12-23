@@ -1,0 +1,1834 @@
+{
+  "general": {
+    "default_refresh_ms": 500,
+    "slow_refresh_ms": 3000,
+    "pfd_xlsx": "SEVILLA - PFD 20260528.xlsx",
+    "default_base_time_s": 5.0,
+    "min_refresh_ms": 100,
+    "max_refresh_ms": 2000,
+    "log_level": "INFO"
+  },
+  "plcs": [
+    {
+      "name": "PLC_SEVILLA",
+      "enabled": true,
+      "ip": "10.24.146.53",
+      "slot": 0,
+      "timeout_ms": 1000,
+      "stations": [],
+      "transfer_rules": [
+        {
+          "id": "ai_cc1s2",
+          "version": 1,
+          "previous": "L1_AI_CC1S1",
+          "station": "L1_AI_CC1S2",
+          "next": "L1_AI_CC1S3",
+          "zone": "L1_AI_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cd1_cc1s1",
+          "version": 1,
+          "previous": "L1_CD1_RC1S2",
+          "station": "L1_CD1_CC1S1",
+          "next": "L1_CD1_CC1S2",
+          "zone": "L1_CD1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cd1_cc1s2",
+          "version": 1,
+          "previous": "L1_CD1_CC1S1",
+          "station": "L1_CD1_CC1S2",
+          "next": "L1_CD1_CC1S3",
+          "zone": "L1_CD1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cd1_cc1s4",
+          "version": 1,
+          "previous": "L1_CD1_CC1S3",
+          "station": "L1_CD1_CC1S4",
+          "next": "L1_CD2_CC1S1",
+          "zone": "L1_CD1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cd2_cc1s1",
+          "version": 1,
+          "previous": "L1_CD1_CC1S4",
+          "station": "L1_CD2_CC1S1",
+          "next": "L1_CD2_CC1S2",
+          "zone": "L1_CD2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cd2_cc1s2",
+          "version": 1,
+          "previous": "L1_CD2_CC1S1",
+          "station": "L1_CD2_CC1S2",
+          "next": "L1_CD2_CC1S3",
+          "zone": "L1_CD2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cd2_cc1s3",
+          "version": 1,
+          "previous": "L1_CD2_CC1S2",
+          "station": "L1_CD2_CC1S3",
+          "next": "L1_AI_CC1S1",
+          "zone": "L1_CD2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cd3_cc2s1",
+          "version": 1,
+          "previous": "L1_CD3_CC1S1",
+          "station": "L1_CD3_CC2S1",
+          "next": "L1_CD3_CC3S1",
+          "zone": "L1_CD3_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cd3_cc3s2",
+          "version": 1,
+          "previous": "L1_CD3_CC3S1",
+          "station": "L1_CD3_CC3S2",
+          "next": "L1_CD3_CC3S3",
+          "zone": "L1_CD3_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cd3_cc3s3",
+          "version": 1,
+          "previous": "L1_CD3_CC3S2",
+          "station": "L1_CD3_CC3S3",
+          "next": "L1_CD3_CC3S4",
+          "zone": "L1_CD3_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cl2_cc1s2",
+          "version": 1,
+          "previous": "L1_CL2_CC1S1",
+          "station": "L1_CL2_CC1S2",
+          "next": "L1_CL2_CC1S3",
+          "zone": "L1_CL2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cl2_cc1s3",
+          "version": 1,
+          "previous": "L1_CL2_CC1S2",
+          "station": "L1_CL2_CC1S3",
+          "next": "L1_CL2_CC1S4",
+          "zone": "L1_CL2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cl2_cc1s4",
+          "version": 1,
+          "previous": "L1_CL2_CC1S3",
+          "station": "L1_CL2_CC1S4",
+          "next": "L1_CL2_CC1S5",
+          "zone": "L1_CL2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "cl2_cc1s5",
+          "version": 1,
+          "previous": "L1_CL2_CC1S4",
+          "station": "L1_CL2_CC1S5",
+          "next": "L1_CL2_CC1S6",
+          "zone": "L1_CL2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "kl1_cc1s2",
+          "version": 1,
+          "previous": "L1_KL1_CC1S1",
+          "station": "L1_KL1_CC1S2",
+          "next": "L1_KL1_CC1S3",
+          "zone": "L1_KL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "kl1_cc1s3",
+          "version": 1,
+          "previous": "L1_KL1_CC1S2",
+          "station": "L1_KL1_CC1S3",
+          "next": "L1_KL1_CC1S4",
+          "zone": "L1_KL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "kl1_cc1s4",
+          "version": 1,
+          "previous": "L1_KL1_CC1S3",
+          "station": "L1_KL1_CC1S4",
+          "next": "L1_KL1_CC1",
+          "zone": "L1_KL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "kl1_rc2s1",
+          "version": 1,
+          "previous": "L1_KL1_CT2",
+          "station": "L1_KL1_RC2S1",
+          "next": "L1_KL1_RC2S2",
+          "zone": "L1_KL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "kl1_rc2s2",
+          "version": 1,
+          "previous": "L1_KL1_RC2S1",
+          "station": "L1_KL1_RC2S2",
+          "next": "L1_KL1_CT3",
+          "zone": "L1_KL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc1s12",
+          "version": 1,
+          "previous": "L1_RL1_CC1S11",
+          "station": "L1_RL1_CC1S12",
+          "next": "L1_RL1_CC1S13",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc1s13",
+          "version": 1,
+          "previous": "L1_RL1_CC1S12",
+          "station": "L1_RL1_CC1S13",
+          "next": "L1_RL1_CC1S14",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc1s14",
+          "version": 1,
+          "previous": "L1_RL1_CC1S13",
+          "station": "L1_RL1_CC1S14",
+          "next": "L1_RL1_CC1S15",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc1s2",
+          "version": 1,
+          "previous": "L1_RL1_CC1S1",
+          "station": "L1_RL1_CC1S2",
+          "next": "L1_RL1_CC1S3",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc1s3",
+          "version": 1,
+          "previous": "L1_RL1_CC1S2",
+          "station": "L1_RL1_CC1S3",
+          "next": "L1_RL1_CC1S4",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc1s4",
+          "version": 1,
+          "previous": "L1_RL1_CC1S3",
+          "station": "L1_RL1_CC1S4",
+          "next": "L1_RL1_CC1S5",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc1s5",
+          "version": 1,
+          "previous": "L1_RL1_CC1S4",
+          "station": "L1_RL1_CC1S5",
+          "next": "L1_RL1_CC1S6",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc1s7",
+          "version": 1,
+          "previous": "L1_RL1_CC1S6",
+          "station": "L1_RL1_CC1S7",
+          "next": "L1_RL1_CC1S8",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc1s8",
+          "version": 1,
+          "previous": "L1_RL1_CC1S7",
+          "station": "L1_RL1_CC1S8",
+          "next": "L1_RL1_CC1S9",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc1s9",
+          "version": 1,
+          "previous": "L1_RL1_CC1S8",
+          "station": "L1_RL1_CC1S9",
+          "next": "L1_RL1_CC1S10",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s1",
+          "version": 1,
+          "previous": "L1_RL2_RC2S6",
+          "station": "L1_RL1_CC2S1",
+          "next": "L1_RL1_CC2S2",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s10",
+          "version": 1,
+          "previous": "L1_RL1_CC2S9",
+          "station": "L1_RL1_CC2S10",
+          "next": "L1_RL1_CC2S11",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s11",
+          "version": 1,
+          "previous": "L1_RL1_CC2S10",
+          "station": "L1_RL1_CC2S11",
+          "next": "L1_RL1_CC2S12",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s12",
+          "version": 1,
+          "previous": "L1_RL1_CC2S11",
+          "station": "L1_RL1_CC2S12",
+          "next": "L1_RL1_CC2S13",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s13",
+          "version": 1,
+          "previous": "L1_RL1_CC2S12",
+          "station": "L1_RL1_CC2S13",
+          "next": "L1_RL1_CC2S14",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s14",
+          "version": 1,
+          "previous": "L1_RL1_CC2S13",
+          "station": "L1_RL1_CC2S14",
+          "next": "L1_RL1_CC2S15",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s15",
+          "version": 1,
+          "previous": "L1_RL1_CC2S14",
+          "station": "L1_RL1_CC2S15",
+          "next": "L1_RL1_CT5",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s2",
+          "version": 1,
+          "previous": "L1_RL1_CC2S1",
+          "station": "L1_RL1_CC2S2",
+          "next": "L1_RL1_CC2S3",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s3",
+          "version": 1,
+          "previous": "L1_RL1_CC2S2",
+          "station": "L1_RL1_CC2S3",
+          "next": "L1_RL1_CC2S4",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s5",
+          "version": 1,
+          "previous": "L1_RL1_CC2S4",
+          "station": "L1_RL1_CC2S5",
+          "next": "L1_RL1_CC2S6",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s6",
+          "version": 1,
+          "previous": "L1_RL1_CC2S5",
+          "station": "L1_RL1_CC2S6",
+          "next": "L1_RL1_CC2S7",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s7",
+          "version": 1,
+          "previous": "L1_RL1_CC2S6",
+          "station": "L1_RL1_CC2S7",
+          "next": "L1_RL1_CC2S8",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s8",
+          "version": 1,
+          "previous": "L1_RL1_CC2S7",
+          "station": "L1_RL1_CC2S8",
+          "next": "L1_RL1_CC2S9",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl1_cc2s9",
+          "version": 1,
+          "previous": "L1_RL1_CC2S8",
+          "station": "L1_RL1_CC2S9",
+          "next": "L1_RL1_CC2S10",
+          "zone": "L1_RL1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl2_rc1s4",
+          "version": 1,
+          "previous": "L1_RL2_RC1S3",
+          "station": "L1_RL2_RC1S4",
+          "next": "L1_RL2_RC2S1",
+          "zone": "L1_RL2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl2_rc2s2",
+          "version": 1,
+          "previous": "L1_RL2_RC2S1",
+          "station": "L1_RL2_RC2S2",
+          "next": "L1_RL2_RC2S3",
+          "zone": "L1_RL2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "rl2_rc2s4",
+          "version": 1,
+          "previous": "L1_RL2_RC2S3",
+          "station": "L1_RL2_RC2S4",
+          "next": "L1_RL2_RC2S5",
+          "zone": "L1_RL2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "l2_cd1_cc1s2",
+          "version": 1,
+          "previous": "L2_CD1_CC1S1",
+          "station": "L2_CD1_CC1S2",
+          "next": "L2_CD1_CC1S3",
+          "zone": "L2_CD1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "l2_cd1_cc1s3",
+          "version": 1,
+          "previous": "L2_CD1_CC1S2",
+          "station": "L2_CD1_CC1S3",
+          "next": "L2_CD1_CC1S4",
+          "zone": "L2_CD1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "l2_cd1_cc1s5",
+          "version": 1,
+          "previous": "L2_CD1_CC1S4",
+          "station": "L2_CD1_CC1S5",
+          "next": "L2_CD1_CC1S6",
+          "zone": "L2_CD1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "l2_cd1_cc1s6",
+          "version": 1,
+          "previous": "L2_CD1_CC1S5",
+          "station": "L2_CD1_CC1S6",
+          "next": "L2_CD1_RC1S1",
+          "zone": "L2_CD1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "l2_cd1_rc1s1",
+          "version": 1,
+          "previous": "L2_CD1_CC1S6",
+          "station": "L2_CD1_RC1S1",
+          "next": "L2_CD1_RC1S2",
+          "zone": "L2_CD1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "l2_cd1_rc1s2",
+          "version": 1,
+          "previous": "L2_CD1_RC1S1",
+          "station": "L2_CD1_RC1S2",
+          "next": "L2_CD2_CC1S1",
+          "zone": "L2_CD1_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "l2_cd2_cc1s1",
+          "version": 1,
+          "previous": "L2_CD1_RC1S2",
+          "station": "L2_CD2_CC1S1",
+          "next": "L2_CD2_CC1S2",
+          "zone": "L2_CD2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "l2_cd2_cc1s2",
+          "version": 1,
+          "previous": "L2_CD2_CC1S1",
+          "station": "L2_CD2_CC1S2",
+          "next": "L2_CD2_CC1S3",
+          "zone": "L2_CD2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "l2_cd2_cc1s3",
+          "version": 1,
+          "previous": "L2_CD2_CC1S2",
+          "station": "L2_CD2_CC1S3",
+          "next": "L2_CD2_CT1",
+          "zone": "L2_CD2_ZONE",
+          "complete_on_exit": true
+        },
+        {
+          "id": "l2_cd2_cc2s1",
+          "version": 1,
+          "previous": "L2_CD2_CT1",
+          "station": "L2_CD2_CC2S1",
+          "next": "L2_CD2_CC2S2",
+          "zone": "L2_CD2_ZONE",
+          "complete_on_exit": true
+        }
+      ],
+      "dwell_rules": [
+        {
+          "zone": "L1_AI_ZONE",
+          "zone_fields": [
+            "AutoOn"
+          ],
+          "presence_fields": [
+            "EntryPresent"
+          ],
+          "stations": [
+            "L1_AI_NR1"
+          ]
+        },
+        {
+          "zone": "L1_AI_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_AI_CC1S1",
+            "L1_AI_CC1S3",
+            "L1_AI_CC2S1"
+          ]
+        },
+        {
+          "zone": "L1_CD1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "AutoRun",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_CD1_RC1S1",
+            "L1_CD1_RC1S2"
+          ]
+        },
+        {
+          "zone": "L1_CD1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_CD1_CC1S3"
+          ]
+        },
+        {
+          "zone": "L1_CD3_ZONE",
+          "zone_fields": [
+            "AutoOn"
+          ],
+          "presence_fields": [
+            "EntryPresent"
+          ],
+          "stations": [
+            "L1_CD3_NR1"
+          ]
+        },
+        {
+          "zone": "L1_CD3_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_CD3_CC1S1",
+            "L1_CD3_CC3S1",
+            "L1_CD3_CC3S4"
+          ]
+        },
+        {
+          "zone": "L1_CD4_ZONE",
+          "zone_fields": [
+            "AutoOn"
+          ],
+          "presence_fields": [
+            "EntryPresent"
+          ],
+          "stations": [
+            "L1_CD4_NR1"
+          ]
+        },
+        {
+          "zone": "L1_CD4_ZONE",
+          "zone_fields": [
+            "AutoOn"
+          ],
+          "presence_fields": [
+            "PalletPresent",
+            "DataPresent"
+          ],
+          "stations": [
+            "L1_CD4_CC1S1"
+          ]
+        },
+        {
+          "zone": "L1_CD4_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_CD4_CC2",
+            "L1_CD4_CC3S2",
+            "L1_CD4_CC4S1",
+            "L1_CD4_CC5S1"
+          ]
+        },
+        {
+          "zone": "L1_CL1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "PalletPresent"
+          ],
+          "stations": [
+            "L1_CL1_CT1"
+          ]
+        },
+        {
+          "zone": "L1_CL1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_CL1_CC2S1",
+            "L1_CL1_CC3S1",
+            "L1_CL1_CC3S2",
+            "L1_CL1_CC3S3"
+          ]
+        },
+        {
+          "zone": "L1_CL2_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_CL2_CC1S1",
+            "L1_CL2_CC1S6"
+          ]
+        },
+        {
+          "zone": "L1_CL3_ZONE",
+          "zone_fields": [
+            "AutoOn"
+          ],
+          "presence_fields": [
+            "DataPresent"
+          ],
+          "stations": [
+            "L1_CL3_S20"
+          ]
+        },
+        {
+          "zone": "L1_CL3_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_CL3_RC1S1"
+          ]
+        },
+        {
+          "zone": "L1_CL4_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "AutoRun"
+          ],
+          "presence_fields": [
+            "DataPresent"
+          ],
+          "stations": [
+            "L1_CL4_S20"
+          ]
+        },
+        {
+          "zone": "L1_KL1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_KL1_CC1S1",
+            "L1_KL1_RC1S1",
+            "L1_KL1_RC1S2"
+          ]
+        },
+        {
+          "zone": "L1_KL1_ZONE",
+          "zone_fields": [
+            "AutoRun"
+          ],
+          "presence_fields": [
+            "EntryPresent"
+          ],
+          "stations": [
+            "L1_KL1_NR1"
+          ]
+        },
+        {
+          "zone": "L1_KL1_ZONE",
+          "zone_fields": [
+            "AutoRun"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_KL1_CC1",
+            "L1_KL1_CC2",
+            "L1_KL1_CC3",
+            "L1_KL1_CT2",
+            "L1_KL1_CT3"
+          ]
+        },
+        {
+          "zone": "L1_PL1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_PL1_CC1S1",
+            "L1_PL1_CC1S2",
+            "L1_PL1_CC1S3",
+            "L1_PL1_CC2S1",
+            "L1_PL1_RC1S1",
+            "L1_PL1_RC1S2"
+          ]
+        },
+        {
+          "zone": "L1_PL2_ZONE",
+          "zone_fields": [
+            "AutoOn"
+          ],
+          "presence_fields": [
+            "PalletPresent",
+            "DataPresent"
+          ],
+          "stations": [
+            "L1_PL2_S20"
+          ]
+        },
+        {
+          "zone": "L1_PL3_ZONE",
+          "zone_fields": [
+            "AutoOn"
+          ],
+          "presence_fields": [
+            "PalletPresent"
+          ],
+          "stations": [
+            "L1_PL3_S20"
+          ]
+        },
+        {
+          "zone": "L1_QC_ZONE",
+          "zone_fields": [
+            "AutoOn"
+          ],
+          "presence_fields": [
+            "EntryPresent"
+          ],
+          "stations": [
+            "L1_QC_NR1"
+          ]
+        },
+        {
+          "zone": "L1_QC_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_QC_CC1",
+            "L1_QC_RC1S1"
+          ]
+        },
+        {
+          "zone": "L1_RL1_ZONE",
+          "zone_fields": [
+            "AutoOn"
+          ],
+          "presence_fields": [
+            "EntryPresent"
+          ],
+          "stations": [
+            "L1_RL1_NR1"
+          ]
+        },
+        {
+          "zone": "L1_RL1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_RL1_CC1S1",
+            "L1_RL1_CC1S10",
+            "L1_RL1_CC1S11",
+            "L1_RL1_CC1S15",
+            "L1_RL1_CC1S6",
+            "L1_RL1_CC2S4",
+            "L1_RL1_RC1S1"
+          ]
+        },
+        {
+          "zone": "L1_RL1_ZONE",
+          "zone_fields": [
+            "AutoRun"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_RL1_CT5"
+          ]
+        },
+        {
+          "zone": "L1_RL2_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L1_RL2_CC1LP1",
+            "L1_RL2_CC1LP10",
+            "L1_RL2_CC1LP2",
+            "L1_RL2_CC1LP3",
+            "L1_RL2_CC1LP4",
+            "L1_RL2_CC1LP5",
+            "L1_RL2_CC1LP6",
+            "L1_RL2_CC1LP7",
+            "L1_RL2_CC1LP8",
+            "L1_RL2_CC1LP9",
+            "L1_RL2_RC1S1",
+            "L1_RL2_RC1S2",
+            "L1_RL2_RC1S3",
+            "L1_RL2_RC2S1",
+            "L1_RL2_RC2S3",
+            "L1_RL2_RC2S5"
+          ]
+        },
+        {
+          "zone": "L1_SI_ZONE",
+          "zone_fields": [
+            "AutoRun"
+          ],
+          "presence_fields": [
+            "DataPresent"
+          ],
+          "stations": [
+            "L1_SI_SC1",
+            "L1_SI_SC2",
+            "L1_SI_SC3",
+            "L1_SI_SC4",
+            "L1_SI_SC5"
+          ]
+        },
+        {
+          "zone": "L2_CD1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "AutoRun",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L2_CD1_CC1S1"
+          ]
+        },
+        {
+          "zone": "L2_CD1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L2_CD1_CC1S4"
+          ]
+        },
+        {
+          "zone": "L2_CD2_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L2_CD2_CC2S2"
+          ]
+        },
+        {
+          "zone": "L2_CD2_ZONE",
+          "zone_fields": [
+            "AutoRun"
+          ],
+          "presence_fields": [
+            "State"
+          ],
+          "presence_values": [
+            1,
+            2
+          ],
+          "version": 2,
+          "stations": [
+            "L2_CD2_CT1"
+          ]
+        },
+        {
+          "zone": "L2_SI_ZONE",
+          "zone_fields": [
+            "AutoRun"
+          ],
+          "presence_fields": [
+            "DataPresent"
+          ],
+          "stations": [
+            "L2_SI_SC1",
+            "L2_SI_SC2"
+          ]
+        }
+      ],
+      "field_templates": {
+        "Sequence1": {
+          "tag": "{name}.SEQ1",
+          "type": "DINT"
+        },
+        "State": {
+          "tag": "{name}.STATE",
+          "type": "DINT"
+        },
+        "RedyToLoad": {
+          "tag": "{name}.READY2LOAD",
+          "type": "BOOL"
+        },
+        "Loaded": {
+          "tag": "{name}.LOADED",
+          "type": "BOOL"
+        },
+        "PalletPresent": {
+          "tag": "{name}.PALLET_DATA.PalletPresent",
+          "type": "BOOL"
+        },
+        "EntryPresent": {
+          "tag": "{name}.PALLET_DATA[0].PalletPresent",
+          "type": "BOOL"
+        },
+        "DataPresent": {
+          "tag": "{name}.Data_Present",
+          "type": "BOOL"
+        },
+        "AutoOn": {
+          "tag": "{name}.AUTO_ON",
+          "type": "BOOL"
+        },
+        "AutoRun": {
+          "tag": "{name}.AUTO_RUN",
+          "type": "BOOL"
+        },
+        "ZoneOK": {
+          "tag": "{name}.ZONE_OK",
+          "type": "BOOL"
+        },
+        "BankRequest": {
+          "tag": "{name}.BITS.0",
+          "type": "BOOL"
+        },
+        "BankReturned": {
+          "tag": "{name}_CLASS.plccountcurrent",
+          "type": "DINT"
+        },
+        "BankReturnedPrevious": {
+          "tag": "{name}_CLASS.plccountprevious",
+          "type": "DINT"
+        }
+      },
+      "rule_only_stations": [
+        "L1_AI_CC1S1",
+        "L1_AI_CC1S2",
+        "L1_AI_CC1S3",
+        "L1_AI_ZONE",
+        "L1_CD1_CC1S1",
+        "L1_CD1_CC1S2",
+        "L1_CD1_CC1S3",
+        "L1_CD1_CC1S4",
+        "L1_CD1_RC1S2",
+        "L1_CD1_ZONE",
+        "L1_CD2_CC1S1",
+        "L1_CD2_CC1S2",
+        "L1_CD2_CC1S3",
+        "L1_CD2_ZONE",
+        "L1_CD3_CC1S1",
+        "L1_CD3_CC2S1",
+        "L1_CD3_CC3S1",
+        "L1_CD3_CC3S2",
+        "L1_CD3_CC3S3",
+        "L1_CD3_CC3S4",
+        "L1_CD3_ZONE",
+        "L1_CL2_CC1S1",
+        "L1_CL2_CC1S2",
+        "L1_CL2_CC1S3",
+        "L1_CL2_CC1S4",
+        "L1_CL2_CC1S5",
+        "L1_CL2_CC1S6",
+        "L1_CL2_ZONE",
+        "L1_KL1_CC1",
+        "L1_KL1_CC1S1",
+        "L1_KL1_CC1S2",
+        "L1_KL1_CC1S3",
+        "L1_KL1_CC1S4",
+        "L1_KL1_CT2",
+        "L1_KL1_CT3",
+        "L1_KL1_RC2S1",
+        "L1_KL1_RC2S2",
+        "L1_KL1_ZONE",
+        "L1_RL1_CC1S1",
+        "L1_RL1_CC1S10",
+        "L1_RL1_CC1S11",
+        "L1_RL1_CC1S12",
+        "L1_RL1_CC1S13",
+        "L1_RL1_CC1S14",
+        "L1_RL1_CC1S15",
+        "L1_RL1_CC1S2",
+        "L1_RL1_CC1S3",
+        "L1_RL1_CC1S4",
+        "L1_RL1_CC1S5",
+        "L1_RL1_CC1S6",
+        "L1_RL1_CC1S7",
+        "L1_RL1_CC1S8",
+        "L1_RL1_CC1S9",
+        "L1_RL1_CC2S1",
+        "L1_RL1_CC2S10",
+        "L1_RL1_CC2S11",
+        "L1_RL1_CC2S12",
+        "L1_RL1_CC2S13",
+        "L1_RL1_CC2S14",
+        "L1_RL1_CC2S15",
+        "L1_RL1_CC2S2",
+        "L1_RL1_CC2S3",
+        "L1_RL1_CC2S4",
+        "L1_RL1_CC2S5",
+        "L1_RL1_CC2S6",
+        "L1_RL1_CC2S7",
+        "L1_RL1_CC2S8",
+        "L1_RL1_CC2S9",
+        "L1_RL1_CT5",
+        "L1_RL1_ZONE",
+        "L1_RL2_RC1S3",
+        "L1_RL2_RC1S4",
+        "L1_RL2_RC2S1",
+        "L1_RL2_RC2S2",
+        "L1_RL2_RC2S3",
+        "L1_RL2_RC2S4",
+        "L1_RL2_RC2S5",
+        "L1_RL2_RC2S6",
+        "L1_RL2_ZONE",
+        "L2_CD1_CC1S1",
+        "L2_CD1_CC1S2",
+        "L2_CD1_CC1S3",
+        "L2_CD1_CC1S4",
+        "L2_CD1_CC1S5",
+        "L2_CD1_CC1S6",
+        "L2_CD1_RC1S1",
+        "L2_CD1_RC1S2",
+        "L2_CD1_ZONE",
+        "L2_CD2_CC1S1",
+        "L2_CD2_CC1S2",
+        "L2_CD2_CC1S3",
+        "L2_CD2_CC2S1",
+        "L2_CD2_CC2S2",
+        "L2_CD2_CT1",
+        "L2_CD2_ZONE"
+      ],
+      "block_rules": [
+        {
+          "zone": "L1_AI_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_AI_CC1S1": [
+              "L1_AI_CC1S2"
+            ],
+            "L1_AI_CC1S2": [
+              "L1_AI_CC1S3"
+            ],
+            "L1_AI_CC1S3": [
+              "L1_AI_NR1"
+            ],
+            "L1_AI_CC2S1": [
+              "L1_CD3_NR1"
+            ]
+          },
+          "without_state": [
+            "L1_AI_NR1",
+            "L1_CD3_NR1"
+          ]
+        },
+        {
+          "zone": "L1_CD1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "AutoRun",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_CD1_RC1S1": [
+              "L1_CD1_RC1S2"
+            ],
+            "L1_CD1_RC1S2": [
+              "L1_CD1_CC1S1"
+            ]
+          }
+        },
+        {
+          "zone": "L1_CD1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_CD1_CC1S1": [
+              "L1_CD1_CC1S2"
+            ],
+            "L1_CD1_CC1S2": [
+              "L1_CD1_CC1S3"
+            ],
+            "L1_CD1_CC1S3": [
+              "L1_CD1_CC1S4"
+            ],
+            "L1_CD1_CC1S4": [
+              "L1_CD2_CC1S1"
+            ]
+          }
+        },
+        {
+          "zone": "L1_CD2_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_CD2_CC1S1": [
+              "L1_CD2_CC1S2"
+            ],
+            "L1_CD2_CC1S2": [
+              "L1_CD2_CC1S3"
+            ],
+            "L1_CD2_CC1S3": [
+              "L1_AI_CC1S1"
+            ]
+          }
+        },
+        {
+          "zone": "L1_CD3_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_CD3_CC1S1": [
+              "L1_CD3_CC2S1"
+            ],
+            "L1_CD3_CC2S1": [
+              "L1_CD3_CC3S1"
+            ],
+            "L1_CD3_CC3S1": [
+              "L1_CD3_CC3S2",
+              "L1_CL2_CC1S1"
+            ],
+            "L1_CD3_CC3S2": [
+              "L1_CD3_CC3S3"
+            ],
+            "L1_CD3_CC3S3": [
+              "L1_CD3_CC3S4"
+            ],
+            "L1_CD3_CC3S4": [
+              "L1_CD4_CC3S2",
+              "L1_RL1_RC1S1"
+            ]
+          }
+        },
+        {
+          "zone": "L1_CD4_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_CD4_CC2": [
+              "L1_CD4_CC3S2"
+            ],
+            "L1_CD4_CC3S2": [
+              "L1_CD4_CC5S1"
+            ],
+            "L1_CD4_CC4S1": [
+              "L1_RL1_CC1S6"
+            ],
+            "L1_CD4_CC5S1": [
+              "L1_RL1_CT5"
+            ]
+          }
+        },
+        {
+          "zone": "L1_CL1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_CL1_CC2S1": [
+              "L1_CL1_CT1"
+            ],
+            "L1_CL1_CC3S1": [
+              "L1_CL1_CC3S2"
+            ],
+            "L1_CL1_CC3S2": [
+              "L1_CL1_CC3S3"
+            ],
+            "L1_CL1_CC3S3": [
+              "L1_CL1_CT1"
+            ]
+          },
+          "without_state": [
+            "L1_CL1_CT1"
+          ]
+        },
+        {
+          "zone": "L1_CL2_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_CL2_CC1S1": [
+              "L1_CL2_CC1S2"
+            ],
+            "L1_CL2_CC1S2": [
+              "L1_CL2_CC1S3"
+            ],
+            "L1_CL2_CC1S3": [
+              "L1_CL2_CC1S4"
+            ],
+            "L1_CL2_CC1S4": [
+              "L1_CL2_CC1S5"
+            ],
+            "L1_CL2_CC1S5": [
+              "L1_CL2_CC1S6"
+            ],
+            "L1_CL2_CC1S6": [
+              "L1_CL1_CC3S1",
+              "L1_CL3_RC1S1"
+            ]
+          }
+        },
+        {
+          "zone": "L1_CL3_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_CL3_RC1S1": [
+              "L1_CL3_S20"
+            ]
+          },
+          "without_state": [
+            "L1_CL3_S20"
+          ]
+        },
+        {
+          "zone": "L1_KL1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_KL1_CC1S1": [
+              "L1_KL1_CC1S2"
+            ],
+            "L1_KL1_CC1S2": [
+              "L1_KL1_CC1S3"
+            ],
+            "L1_KL1_CC1S3": [
+              "L1_KL1_CC1S4"
+            ],
+            "L1_KL1_CC1S4": [
+              "L1_KL1_CC1"
+            ],
+            "L1_KL1_RC1S1": [
+              "L1_KL1_RC1S2"
+            ],
+            "L1_KL1_RC1S2": [
+              "L1_KL1_NR1"
+            ],
+            "L1_KL1_RC2S1": [
+              "L1_KL1_RC2S2"
+            ],
+            "L1_KL1_RC2S2": [
+              "L1_KL1_CT3"
+            ]
+          },
+          "without_state": [
+            "L1_KL1_NR1"
+          ]
+        },
+        {
+          "zone": "L1_KL1_ZONE",
+          "zone_fields": [
+            "AutoRun"
+          ],
+          "stations": {
+            "L1_KL1_CC1": [],
+            "L1_KL1_CC2": [
+              "L1_KL1_CT2"
+            ],
+            "L1_KL1_CC3": [
+              "L1_KL1_CT3"
+            ],
+            "L1_KL1_CT2": [
+              "L1_KL1_RC2S1"
+            ],
+            "L1_KL1_CT3": [
+              "L1_KL1_RC3S1"
+            ]
+          }
+        },
+        {
+          "zone": "L1_PL1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_PL1_CC1S1": [
+              "L1_PL1_CC1S2"
+            ],
+            "L1_PL1_CC1S2": [
+              "L1_PL1_CC1S3"
+            ],
+            "L1_PL1_CC1S3": [
+              "L1_PL1_RC1S1"
+            ],
+            "L1_PL1_CC2S1": [
+              "L1_PL2_S20"
+            ],
+            "L1_PL1_RC1S1": [
+              "L1_PL1_RC1S2"
+            ],
+            "L1_PL1_RC1S2": [
+              "L1_PL1_CC2S1"
+            ]
+          },
+          "without_state": [
+            "L1_PL2_S20"
+          ]
+        },
+        {
+          "zone": "L1_QC_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_QC_CC1": [
+              "L1_CD4_CC1S1"
+            ],
+            "L1_QC_RC1S1": [
+              "L1_QC_NR1"
+            ]
+          },
+          "without_state": [
+            "L1_CD4_CC1S1",
+            "L1_QC_NR1"
+          ]
+        },
+        {
+          "zone": "L1_RL1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_RL1_CC1S1": [
+              "L1_RL1_CC1S2"
+            ],
+            "L1_RL1_CC1S10": [
+              "L1_KL1_RC1S1",
+              "L1_RL1_CC1S11"
+            ],
+            "L1_RL1_CC1S11": [
+              "L1_RL1_CC1S12"
+            ],
+            "L1_RL1_CC1S12": [
+              "L1_RL1_CC1S13"
+            ],
+            "L1_RL1_CC1S13": [
+              "L1_RL1_CC1S14"
+            ],
+            "L1_RL1_CC1S14": [
+              "L1_RL1_CC1S15"
+            ],
+            "L1_RL1_CC1S15": [
+              "L1_RL2_CC1LP1"
+            ],
+            "L1_RL1_CC1S2": [
+              "L1_RL1_CC1S3"
+            ],
+            "L1_RL1_CC1S3": [
+              "L1_RL1_CC1S4"
+            ],
+            "L1_RL1_CC1S4": [
+              "L1_RL1_CC1S5"
+            ],
+            "L1_RL1_CC1S5": [
+              "L1_RL1_CC1S6"
+            ],
+            "L1_RL1_CC1S6": [
+              "L1_RL1_CC1S7"
+            ],
+            "L1_RL1_CC1S7": [
+              "L1_RL1_CC1S8"
+            ],
+            "L1_RL1_CC1S8": [
+              "L1_RL1_CC1S9"
+            ],
+            "L1_RL1_CC1S9": [
+              "L1_RL1_CC1S10"
+            ],
+            "L1_RL1_CC2S1": [
+              "L1_RL1_CC2S2"
+            ],
+            "L1_RL1_CC2S10": [
+              "L1_RL1_CC2S11"
+            ],
+            "L1_RL1_CC2S11": [
+              "L1_RL1_CC2S12"
+            ],
+            "L1_RL1_CC2S12": [
+              "L1_RL1_CC2S13"
+            ],
+            "L1_RL1_CC2S13": [
+              "L1_RL1_CC2S14"
+            ],
+            "L1_RL1_CC2S14": [
+              "L1_RL1_CC2S15"
+            ],
+            "L1_RL1_CC2S15": [
+              "L1_RL1_CT5"
+            ],
+            "L1_RL1_CC2S2": [
+              "L1_RL1_CC2S3"
+            ],
+            "L1_RL1_CC2S3": [
+              "L1_RL1_CC2S4"
+            ],
+            "L1_RL1_CC2S4": [
+              "L1_QC_RC1S1",
+              "L1_RL1_CC2S5"
+            ],
+            "L1_RL1_CC2S5": [
+              "L1_RL1_CC2S6"
+            ],
+            "L1_RL1_CC2S6": [
+              "L1_RL1_CC2S7"
+            ],
+            "L1_RL1_CC2S7": [
+              "L1_RL1_CC2S8"
+            ],
+            "L1_RL1_CC2S8": [
+              "L1_RL1_CC2S9"
+            ],
+            "L1_RL1_CC2S9": [
+              "L1_RL1_CC2S10"
+            ],
+            "L1_RL1_RC1S1": [
+              "L1_RL1_NR1"
+            ]
+          },
+          "without_state": [
+            "L1_RL1_NR1"
+          ]
+        },
+        {
+          "zone": "L1_RL1_ZONE",
+          "zone_fields": [
+            "AutoRun"
+          ],
+          "stations": {
+            "L1_RL1_CT5": [
+              "L1_CL1_CC2S1"
+            ]
+          }
+        },
+        {
+          "zone": "L1_RL2_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L1_RL2_CC1LP1": [
+              "L1_RL2_CC1LP2"
+            ],
+            "L1_RL2_CC1LP10": [],
+            "L1_RL2_CC1LP2": [
+              "L1_RL2_CC1LP3"
+            ],
+            "L1_RL2_CC1LP3": [
+              "L1_RL2_CC1LP4"
+            ],
+            "L1_RL2_CC1LP4": [
+              "L1_RL2_CC1LP5"
+            ],
+            "L1_RL2_CC1LP5": [
+              "L1_RL2_CC1LP6"
+            ],
+            "L1_RL2_CC1LP6": [
+              "L1_RL2_CC1LP7"
+            ],
+            "L1_RL2_CC1LP7": [
+              "L1_RL2_CC1LP8"
+            ],
+            "L1_RL2_CC1LP8": [
+              "L1_RL2_CC1LP9"
+            ],
+            "L1_RL2_CC1LP9": [
+              "L1_RL2_CC1LP10"
+            ],
+            "L1_RL2_RC1S1": [
+              "L1_RL2_RC1S2"
+            ],
+            "L1_RL2_RC1S2": [
+              "L1_RL2_RC1S3"
+            ],
+            "L1_RL2_RC1S3": [
+              "L1_RL2_RC1S4"
+            ],
+            "L1_RL2_RC1S4": [
+              "L1_RL2_RC2S1"
+            ],
+            "L1_RL2_RC2S1": [
+              "L1_RL2_RC2S2"
+            ],
+            "L1_RL2_RC2S2": [
+              "L1_RL2_RC2S3"
+            ],
+            "L1_RL2_RC2S3": [
+              "L1_RL2_RC2S4"
+            ],
+            "L1_RL2_RC2S4": [
+              "L1_RL2_RC2S5"
+            ],
+            "L1_RL2_RC2S5": [
+              "L1_RL2_RC2S6"
+            ]
+          }
+        },
+        {
+          "zone": "L2_CD1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "AutoRun",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L2_CD1_CC1S1": [
+              "L2_CD1_CC1S2"
+            ],
+            "L2_CD1_CC1S3": [
+              "L2_CD1_CC1S4"
+            ]
+          }
+        },
+        {
+          "zone": "L2_CD1_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L2_CD1_CC1S2": [
+              "L2_CD1_CC1S3"
+            ],
+            "L2_CD1_CC1S4": [
+              "L2_CD1_CC1S5"
+            ],
+            "L2_CD1_CC1S5": [
+              "L2_CD1_CC1S6"
+            ],
+            "L2_CD1_CC1S6": [
+              "L2_CD1_RC1S1"
+            ],
+            "L2_CD1_RC1S1": [
+              "L2_CD1_RC1S2"
+            ],
+            "L2_CD1_RC1S2": [
+              "L2_CD2_CC1S1"
+            ]
+          }
+        },
+        {
+          "zone": "L2_CD2_ZONE",
+          "zone_fields": [
+            "AutoOn",
+            "ZoneOK"
+          ],
+          "stations": {
+            "L2_CD2_CC1S1": [
+              "L2_CD2_CC1S2"
+            ],
+            "L2_CD2_CC1S2": [
+              "L2_CD2_CC1S3"
+            ],
+            "L2_CD2_CC1S3": [
+              "L2_CD2_CT1"
+            ],
+            "L2_CD2_CC2S1": [
+              "L2_CD2_CC2S2"
+            ],
+            "L2_CD2_CC2S2": [
+              "L1_AI_CC1S1"
+            ]
+          }
+        },
+        {
+          "zone": "L2_CD2_ZONE",
+          "zone_fields": [
+            "AutoRun"
+          ],
+          "stations": {
+            "L2_CD2_CT1": [
+              "L2_CD2_CC2S1"
+            ]
+          }
+        }
+      ],
+      "repair_banks": [
+        {
+          "station": "L1_RL2_RB1",
+          "lp": "L1_RL2_CC1LP2"
+        },
+        {
+          "station": "L1_RL2_RB2",
+          "lp": "L1_RL2_CC1LP4"
+        },
+        {
+          "station": "L1_RL2_RB3",
+          "lp": "L1_RL2_CC1LP6"
+        },
+        {
+          "station": "L1_RL2_RB4",
+          "lp": "L1_RL2_CC1LP8"
+        },
+        {
+          "station": "L1_RL2_RB5",
+          "lp": "L1_RL2_CC1LP10"
+        },
+        {
+          "station": "L1_RL2_RB6",
+          "lp": "L1_RL2_CC1LP9"
+        }
+      ]
+    }
+  ]
+}

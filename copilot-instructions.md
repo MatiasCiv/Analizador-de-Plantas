@@ -239,6 +239,8 @@ CONFIGURACIÓN POR PLANTA Y PILOTO DE REGLAS (FUENLABRADA):
   - Devueltas menos extraídas no equivale a paletas externas. Se guarda en la
     tabla `bank_events`. El simulador no cubre estas señales. Sin validar en
     planta.
+  - En el mapa, la tabla de bancos está oculta hasta pulsar «Bancos de
+    reparación».
 - **Permanencia** (`dwell_rules`, 74 estaciones sin regla de transferencia):
   tiempo que hay paleta, solo con el modo de zona que gobierna su secuencia
   (`AUTO_ON` y `ZONE_OK`, `AUTO_ON` o `AUTO_RUN`).
@@ -276,6 +278,18 @@ CONFIGURACIÓN POR PLANTA Y PILOTO DE REGLAS (FUENLABRADA):
   con reglas). Las duraciones son de sondeo, sin extrapolar: un hueco, lectura
   fallida o salida de automático cierra el episodio. «En vivo» caduca a gris si
   no llegan lecturas.
+
+CONFIGURACIÓN DE SEVILLA (generada offline, sin validar en planta):
+- `python UI.py --planta sevilla`; la creó `analizar_planta.py sevilla
+  --aplicar`: 56 reglas de transferencia, 83 de permanencia, 120 de bloqueo y
+  6 bancos (`L1_RL2_RB1-6`), 431 tags comprobados contra el L5X.
+- Sus bancos cuentan las devueltas con `RBn_CLASS.plccountcurrent` (suma de dos
+  contadores que solo suben al salir una paleta del banco), no con
+  `palletcounters`. La petición se libera sin el retardo que sí tiene
+  Fuenlabrada: el `TON` no condiciona el `OTU`.
+- Pendiente: confirmar la IP (10.24.146.53), las estaciones de `L1_CD1` y
+  `L2_CD1` que exigen `AUTO_ON`, `AUTO_RUN` y `ZONE_OK`, y los nombres del
+  plano sin tag (`*_CC1_LP1`, `L1_RL2_RC1S5`).
 
 CONTEXTO DE LA PLANTA:
 - Las pilas entran por SI; PS_S20 desapila paletas individuales.
