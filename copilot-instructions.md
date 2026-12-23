@@ -241,6 +241,19 @@ CONFIGURACIÓN POR PLANTA Y PILOTO DE REGLAS (FUENLABRADA):
     planta.
   - En el mapa, la tabla de bancos está oculta hasta pulsar «Bancos de
     reparación».
+- **Desapiladoras** (`destackers`, `L1/L2_PS_S20` en ambas plantas; botón
+  «Desapiladoras» del mapa):
+  - **Sin paleta:** la primera estación tras el desapilador está vacía
+    (`STATE` 0) más de `gap_s` (10 s; lo normal son 3-4 s), con los modos de
+    las dos zonas. El tiempo se reparte según el paso del desapilador: 200
+    sin pila (no llega de `SI`), 300-500 cargando, 600-630/800 desapilando,
+    640/700/810 entregando.
+  - **Atasco:** un mismo paso de trabajo dura `jam_s` (15 s) o más con la
+    siguiente vacía. Con la siguiente ocupada es cola, no atasco.
+  - El modo del desapilador depende de su lógica: `AUTO_RUN`, salvo
+    `L2_PS_S20` de Fuenlabrada (`AUTO_ON`). Mide si alimenta su salida; que la
+    línea llegue a parar depende de la cola de delante. No cuenta paletas por
+    pila. Sin validar en planta.
 - **Permanencia** (`dwell_rules`, 74 estaciones sin regla de transferencia):
   tiempo que hay paleta, solo con el modo de zona que gobierna su secuencia
   (`AUTO_ON` y `ZONE_OK`, `AUTO_ON` o `AUTO_RUN`).

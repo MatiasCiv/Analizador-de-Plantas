@@ -24,12 +24,12 @@ from herramientas.nueva_planta import crear
 from heatmap import Sample, bucket_contributions, load_map_stations
 from heatmap_ui import (
     NO_DATA_GREY, HeatmapReader, HeatmapWindow, bank_summary, block_history, block_history_style,
-    dwell_history_style, history_style, live_style, severity_color,
+    destacker_summary, dwell_history_style, history_style, live_style, severity_color,
 )
 from plc_definition import FieldDefinition, PLCDefinition, StationDefinition
 from plc_factory import PLCConfigError, create_plcs_from_config
 from plc_worker import PLCWorker
-from transfer_rules import BlockRule, DwellRule, RuleTracker, TransferRule
+from transfer_rules import BlockRule, DestackerRule, DwellRule, RuleTracker, TransferRule
 
 
 def plc_result(tag, value, error=None):
@@ -858,6 +858,40 @@ class TransferRuleTests(unittest.TestCase):
         self.assertEqual(data["extracted_h"], 2 * 3600 / 5)
         self.assertIsNone(bank_summary({}))
 
+    def test_destacker_splits_each_gap_by_the_step_and_flags_a_stuck_delivery(self):
+        rule = DestackerRule("d", station="ps", next="cc", zone="z", next_zone="zn",
+                             zone_fields=("AutoRun",), next_zone_fields=("AutoOn",),
+                             gap_s=3.0, jam_s=5.0)
+        # (paso del desapilador, STATE de la siguiente)
+        samples = ([(200, 0)] * 6 + [(600, 2), (630, 2)] + [(630, 0), (810, 0)]
+                   + [(810, 0)] * 7 + [(600, 2)] + [(700, 2)] * 8)
+        tracker, found = rule.tracker("p"), {}
+        for second, (step, state) in enumerate(samples):
+            values = {("ps", "Sequence1"): step, ("cc", "State"): state,
+                      ("z", "AutoRun"): True, ("zn", "AutoOn"): True}
+            rows, snapshot = tracker.update(
+                datetime(2026, 1, 1) + timedelta(seconds=second), lambda s, f: values[(s, f)], 2.0)
+            found.update({(row["kind"], row["start_ts"]): row for row in rows})
+        jams = [r["duration_s"] for (kind, _), r in found.items() if kind == "atasco_desapilado"]
+        # La cola con la siguiente ocupada (700) no es atasco
+        self.assertEqual(jams, [8.0])
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "test.db")
+            worker = DBWorker(path)
+            worker.init_db()
+            worker.insert_many([{"_episode": row, "_save_event": False} for row in found.values()])
+            worker.close()
+            totals = []
+            reader = HeatmapReader(path, "2026-01-01 00:00:00.000", "2026-01-01 00:01:00.000")
+            reader.finished.connect(totals.append)
+            reader.run()
+        data = destacker_summary(totals[0]["ps"], 3.0)
+        self.assertEqual((data["gaps"], data["starved_s"]), (2, 15.0))
+        self.assertEqual({name: round(share) for name, share in data["shares"].items()},
+                         {"sin_pila": 40, "cargando": 0, "desapilando": 7, "entregando": 53})
+        self.assertIsNone(destacker_summary({}, 3.0))
+
     def test_analyzer_detects_banks_and_never_overwrites_existing_rules(self):
         program = Program.__new__(Program)
         program.outputs = {"RB1.BITS.0": [["XIC(RB1.PB01)"],
@@ -1088,7 +1122,7 @@ class TransferRuleTests(unittest.TestCase):
                     self.assertEqual(shared.brush().color().name(), color.name())
                 self.assertIn("L1_KL2_CT1", shared.toolTip())
                 self.assertIn("L1_KL2_CC2", shared.toolTip())
-                unruled = heatmap.markers["L1_PS_S20"]
+                unruled = heatmap.markers["L1_PL2_SC1"]
                 self.assertEqual(unruled.brush().style(), Qt.NoBrush)
                 self.assertIn("sin regla", unruled.toolTip())
 

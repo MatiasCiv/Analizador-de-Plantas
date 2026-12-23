@@ -52,7 +52,7 @@ class PLCWorker(QObject):
         zone_tags.update(
             stations_by_name[station].fields[field].tag
             for rule in (*self.plc_def.transfer_rules, *self.plc_def.block_rules,
-                         *self.plc_def.bank_rules)
+                         *self.plc_def.bank_rules, *self.plc_def.destacker_rules)
             for station, field in rule.inputs()
         )
         self._groups["slow"] = [

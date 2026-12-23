@@ -33,6 +33,21 @@ Los agentes deben operar siempre sobre la carpeta `plantas/<planta>/`
 indicada por el usuario sin alterar archivos ni bases de datos de otras
 plantas.
 
+## Flujo general de las plantas CHEP (descrito por el usuario)
+Úsalo como guía y comprueba en cada programa los nombres y las señales:
+- **Entradas de pilas** `SI_SC`: una carretilla deja pilas de unas 20
+  paletas (son solo origen). `PS_S20` las desapila: tiene secuencia propia y
+  sus atascos interesan.
+- Las paletas buenas se apilan en `CL_S20`/`PL_S20` (en Fuenlabrada también
+  `PL_ST1`, sin apiladores `CL`) en pilas de unas 20 y salen por `CL_SC` y
+  `PL_SC` (pintura), donde las retira otra carretilla (son solo final).
+- Las paletas a reparar van a bancos `RB` y vuelven a la línea; algunas
+  plantas (Sevilla) hacen tracking línea → banco → línea.
+- Otros flujos van a los robots `KL` y vuelven a la línea.
+- El resto de estaciones reciben de una y entregan a otra: si una no tiene
+  origen o destino identificado, es un hueco del análisis.
+- El tamaño de pila no es fijo; no lo des por hecho.
+
 ## Flujo entre agentes
 
 1. **Analista de flujo PLC** ejecuta `herramientas/analizar_planta.py` sobre la
@@ -114,6 +129,8 @@ de las fuentes, y aportar:
     destino vacío y listo, o atrapada en tránsito (`STATE` 3). Color por el
     porcentaje de tiempo en automático retenido más allá de `T_base`; rojo
     directo si hay atasco (`STATE` 3 durante `jam_s` o más).
+  - **Desapiladoras (`destackers`):** tiempo con la salida de `PS_S20` vacía,
+    repartido por causa, y atascos en la entrega.
   - **Bancos de reparación (`repair_banks`):** tabla con paletas extraídas
     (petición completada), devueltas (contador del PLC) y espera por banco.
   - **Estaciones con `transfer_rules` en `plc_config.json`** (Fuenlabrada:

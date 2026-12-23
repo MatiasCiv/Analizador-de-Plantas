@@ -35,6 +35,9 @@ proyecto para no leer el programa entero:
 5. Revisa los bancos de reparación (`repair_banks`) en cada planta: la
    herramienta los detecta por su petición y su contador, pero qué cuenta ese
    contador se comprueba en la lógica (difiere entre Fuenlabrada y Sevilla).
+6. Revisa las desapiladoras (`destackers`): se detectan porque esperan la pila
+   de una `SC` en el paso 200 y vuelven de 900 a 600. Comprueba su primera
+   estación, el modo de zona de cada una y los números de paso.
 
 ## Asignación de reglas por estación
 Clasifica cada estación del PFD, sin dejar ninguna sin explicar. Decide

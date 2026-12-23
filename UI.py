@@ -57,7 +57,8 @@ class MainWindow(QMainWindow):
         self.entity_context = {}
         self.trackers = {
             plc.name: [rule.tracker(plc.name)
-                       for rule in (*plc.transfer_rules, *plc.block_rules, *plc.bank_rules)]
+                       for rule in (*plc.transfer_rules, *plc.block_rules, *plc.bank_rules,
+                                    *plc.destacker_rules)]
             for plc in self.plcs
         }
         self.live_snapshots = {}
@@ -478,7 +479,7 @@ class MainWindow(QMainWindow):
             if snapshot:
                 # La retención convive con la regla de color de la misma estación
                 key = snapshot["station"]
-                if snapshot.get("kind") in ("bloqueo", "banco"):
+                if snapshot.get("kind") in ("bloqueo", "banco", "desapilador"):
                     key = (snapshot["kind"], key)
                 snapshots[key] = snapshot
 
@@ -584,6 +585,8 @@ class MainWindow(QMainWindow):
                 maps={plc.name: plc.map_stations for plc in self.plcs},
                 block_rules=[(plc.name, rule) for plc in self.plcs for rule in plc.block_rules],
                 bank_rules=[(plc.name, rule) for plc in self.plcs for rule in plc.bank_rules],
+                destacker_rules=[(plc.name, rule)
+                                 for plc in self.plcs for rule in plc.destacker_rules],
             )
             self.heatmap_window.update_live(self.live_snapshots)
         except FileNotFoundError as error:

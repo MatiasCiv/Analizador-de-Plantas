@@ -100,6 +100,44 @@ class BlockRule:
         return BlockTracker(plc_name, self)
 
 
+@dataclass(frozen=True)
+class DestackerRule:
+    """Falta de paletas a la salida de una desapiladora y el paso en que estaba."""
+    id: str
+    station: str
+    next: str
+    zone: str
+    next_zone: str
+    zone_fields: tuple = ("AutoRun",)
+    next_zone_fields: tuple = ("AutoOn", "ZoneOK")
+    supply_steps: tuple = (200,)
+    loading_steps: tuple = (300, 350, 500)
+    work_steps: tuple = (600, 605, 606, 610, 620, 630, 800)
+    delivery_steps: tuple = (640, 700, 810, 900)
+    empty_states: tuple = (0,)
+    gap_s: float = 10.0
+    jam_s: float = 15.0
+    version: int = 1
+
+    def inputs(self):
+        return (
+            (self.station, "Sequence1"),
+            (self.next, "State"),
+            *((self.zone, field) for field in self.zone_fields),
+            *((self.next_zone, field) for field in self.next_zone_fields),
+        )
+
+    def cause(self, step):
+        for name, steps in (("sin_pila", self.supply_steps), ("cargando", self.loading_steps),
+                            ("desapilando", self.work_steps), ("entregando", self.delivery_steps)):
+            if step in steps:
+                return name
+        return "otro"
+
+    def tracker(self, plc_name):
+        return DestackerTracker(plc_name, self)
+
+
 BANK_FIELDS = ("BankRequest", "BankReturned", "BankReturnedPrevious")
 
 
@@ -433,6 +471,60 @@ class BlockTracker(RuleTracker):
             "blocked_s": duration("bloqueo"),
             "transit_s": duration("atasco"),
             "jam_limit_s": rule.jam_s,
+            "max_gap_s": max_gap_s,
+        }
+
+
+class DestackerTracker(RuleTracker):
+    """Guarda cada hueco a la salida con los segundos que corresponden a cada causa."""
+
+    def __init__(self, plc_name, rule):
+        super().__init__(plc_name, rule)
+        self.previous = dict.fromkeys(("sin_paleta", "atasco_desapilado", "cobertura_desapilado"))
+        self.step = None
+
+    def update(self, timestamp, read, max_gap_s):
+        rule = self.rule
+        if self.last_ts is not None and timestamp <= self.last_ts:
+            return [], None
+        rows = []
+        if self.last_ts is not None and (timestamp - self.last_ts).total_seconds() > max_gap_s:
+            self._interrupt(rows, "hueco")
+
+        flags = [read(rule.zone, field) for field in rule.zone_fields]
+        flags += [read(rule.next_zone, field) for field in rule.next_zone_fields]
+        step = read(rule.station, "Sequence1")
+        state = read(rule.next, "State")
+        mode = ("sin_dato" if any(flag is None for flag in flags)
+                else None if all(flags) else "fuera_auto")
+        complete = not mode and step is not None and state is not None
+        empty = state in rule.empty_states if complete else None
+        cause = rule.cause(step)
+        self._condition(rows, "sin_paleta", empty, timestamp, cause, mode or "sin_dato")
+        # El atasco se mide paso a paso: avanzar de paso reinicia la cuenta
+        if step != self.step and "atasco_desapilado" in self.open:
+            self._extend(self.open["atasco_desapilado"], timestamp)
+            self._close(rows, "atasco_desapilado", "completo")
+            self.previous["atasco_desapilado"] = False
+        waiting = step in rule.supply_steps or cause == "otro"
+        self._condition(rows, "atasco_desapilado", empty and not waiting if complete else None,
+                        timestamp, step, mode or "sin_dato")
+        self._condition(rows, "cobertura_desapilado", True if complete else None, timestamp,
+                        "leida", mode or "sin_dato")
+        self.step = step
+        self.last_ts = timestamp
+
+        rows = [row for row in rows
+                if row["kind"] != "atasco_desapilado" or row["duration_s"] >= rule.jam_s]
+        gap, jam = self.open.get("sin_paleta"), self.open.get("atasco_desapilado")
+        status = mode or ("sin_dato" if not complete else "sin_paleta" if empty else "alimentando")
+        return rows, {
+            "station": rule.station,
+            "kind": "desapilador",
+            "status": status,
+            "cause": cause if empty else None,
+            "gap_s": gap["duration_s"] if gap else None,
+            "jam_s": jam["duration_s"] if jam else None,
             "max_gap_s": max_gap_s,
         }
 

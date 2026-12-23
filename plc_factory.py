@@ -8,7 +8,7 @@ from plc_definition import (
     FieldDefinition,
 )
 from heatmap import load_map_stations
-from transfer_rules import BankRule, BlockRule, DwellRule, TransferRule
+from transfer_rules import BankRule, BlockRule, DestackerRule, DwellRule, TransferRule
 
 
 class PLCConfigError(Exception):
@@ -53,6 +53,14 @@ def _parse_block_rules(plc_cfg) -> list:
     return rules
 
 
+def _parse_destacker_rules(plc_cfg) -> list:
+    try:
+        return [DestackerRule(id=f"desap_{cfg['station'].lower()}", **_options(cfg))
+                for cfg in plc_cfg.get("destackers", [])]
+    except (TypeError, KeyError, AttributeError) as error:
+        raise PLCConfigError(f"Desapiladora inválida: {error}")
+
+
 def _parse_bank_rules(plc_cfg) -> list:
     try:
         return [BankRule(id=f"banco_{cfg['station'].lower()}", **cfg)
@@ -74,6 +82,8 @@ def _add_rule_only_stations(plc_cfg, rules, stations):
             names |= {rule.station, rule.zone, *rule.next}
         elif isinstance(rule, BankRule):
             names.add(rule.station)
+        elif isinstance(rule, DestackerRule):
+            names |= {rule.station, rule.zone, rule.next, rule.next_zone}
     templates = plc_cfg.get("field_templates", {})
     defined = {cfg.get("name"): cfg.get("fields", {}) for cfg in plc_cfg.get("stations", [])}
     by_name = {station.name: station for station in stations}
@@ -214,7 +224,9 @@ def create_plcs_from_config(path: str) -> List[PLCDefinition]:
         rules = _parse_rules(plc_cfg)
         block_rules = _parse_block_rules(plc_cfg)
         bank_rules = _parse_bank_rules(plc_cfg)
-        _add_rule_only_stations(plc_cfg, rules + block_rules + bank_rules, stations)
+        destacker_rules = _parse_destacker_rules(plc_cfg)
+        _add_rule_only_stations(
+            plc_cfg, rules + block_rules + bank_rules + destacker_rules, stations)
 
         map_stations = {}
         if plc_cfg.get("map_file"):
@@ -237,6 +249,7 @@ def create_plcs_from_config(path: str) -> List[PLCDefinition]:
                 transfer_rules=_validate_rules(rules, stations),
                 block_rules=_validate_rules(block_rules, stations),
                 bank_rules=_validate_rules(bank_rules, stations),
+                destacker_rules=_validate_rules(destacker_rules, stations),
                 pfd_path=pfd_path,
                 base_time_s=float(base_time_s),
                 map_stations=map_stations,

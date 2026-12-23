@@ -1803,6 +1803,10 @@
           }
         }
       ],
+      "destackers": [
+        {"station": "L1_PS_S20", "zone": "L1_PS_ZONE", "zone_fields": ["AutoRun"], "next": "L1_CD1_RC1S1", "next_zone": "L1_CD1_ZONE"},
+        {"station": "L2_PS_S20", "zone": "L2_PS_ZONE", "zone_fields": ["AutoRun"], "next": "L2_CD1_CC1S1", "next_zone": "L2_CD1_ZONE"}
+      ],
       "repair_banks": [
         {
           "station": "L1_RL2_RB1",

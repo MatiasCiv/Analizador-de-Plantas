@@ -241,6 +241,35 @@ class Program:
                 rule[key] = missing
         return rule
 
+    def destackers(self):
+        """[desapiladora con su zona, modo y primera estación] según su secuencia."""
+        piles, cycles, deliveries = set(), set(), {}
+        for name, args, path in self.instructions:
+            if name != "MOV" or not args.endswith(".SEQ1"):
+                continue
+            step, station = args.split(",")[0], args.split(",")[-1].removesuffix(".SEQ1")
+            text = "".join(path)
+            # Espera la pila de un transportador SC en el paso 200
+            if (step == "300" and f"EQU({station}.SEQ1,200)" in text
+                    and re.search(r"XIC\(\w+_SC\d+\.UNLOADING\)", text)):
+                piles.add(station)
+            # Tras entregar vuelve a sacar otra paleta de la misma pila
+            if step == "600" and f"EQU({station}.SEQ1,900)" in text:
+                cycles.add(station)
+            if step.startswith("8") and f"EQU({station}.SEQ1,700)" in text:
+                ready = re.search(r"XIC\((\w+)\.READY2LOAD\)", text)
+                mode = re.search(r"XIC\((\w+)\.(AUTO_RUN|AUTO_ON)\)", text)
+                if ready and mode:
+                    deliveries[station] = (mode.group(1), ZONE_BITS[mode.group(2)], ready.group(1))
+        found = []
+        for station in sorted(piles & cycles & set(deliveries)):
+            zone, mode, following = deliveries[station]
+            next_zone = self.own_zone(following)
+            if next_zone and self.has(following, "STATE"):
+                found.append({"station": station, "zone": zone, "zone_fields": [mode],
+                              "next": following, "next_zone": next_zone})
+        return found
+
     def banks(self):
         """[(banco, LP, contador de devueltas)] según su petición y su contador."""
         found = []
@@ -418,7 +447,7 @@ def group_blocks(blocks):
     return [groups[key] for key in sorted(groups)]
 
 
-def proposal(transfer, dwell, configured, blocks=(), banks=()):
+def proposal(transfer, dwell, configured, blocks=(), banks=(), destackers=()):
     groups = defaultdict(list)
     for station, (group, _) in dwell.items():
         groups[group].append(station)
@@ -442,6 +471,7 @@ def proposal(transfer, dwell, configured, blocks=(), banks=()):
             for (zone, mode, signals), stations in sorted(groups.items())
         ],
         "block_rules": group_blocks(blocks),
+        "destackers": list(destackers),
         "repair_banks": [{"station": bank, "lp": station} for bank, station, _ in banks],
         "field_templates": {name: {"tag": tag, "type": kind}
                             for name, (tag, kind) in templates.items()},
@@ -493,7 +523,7 @@ def apply(config_path, proposed, drawing):
     config = json.loads(config_path.read_text(encoding="utf-8"))
     plc = config["plcs"][0]
     if any(plc.get(key) for key in
-           ("transfer_rules", "dwell_rules", "block_rules", "repair_banks")):
+           ("transfer_rules", "dwell_rules", "block_rules", "repair_banks", "destackers")):
         raise SystemExit("La planta ya tiene reglas: usa --comparar y edítalas a mano.")
     plc.update(proposed)
     config["general"]["pfd_xlsx"] = drawing.name
@@ -528,15 +558,17 @@ def main():
     drawn, transfer, dwell, rejected = analyse(program, cells)
     configured = {s["name"] for s in plc.get("stations", []) if s.get("enabled", True)}
     banks = program.banks()
+    destackers = program.destackers()
     proposed = proposal(transfer, dwell, configured,
-                        [rule for rule in map(program.block_rule, drawn) if rule], banks)
+                        [rule for rule in map(program.block_rule, drawn) if rule], banks,
+                        destackers)
 
     (folder / "propuesta.json").write_text(json.dumps(proposed, indent=2), encoding="utf-8")
     (folder / "informe.txt").write_text(
         report(program, cells, drawn, transfer, dwell, rejected), encoding="utf-8")
     print(f"{len(transfer)} con regla, {len(dwell)} con permanencia, {len(rejected)} sin color, "
           f"{sum(len(g['stations']) for g in proposed['block_rules'])} evaluables para bloqueo, "
-          f"{len(banks)} bancos de reparación. Ver {folder}")
+          f"{len(banks)} bancos de reparación, {len(destackers)} desapiladoras. Ver {folder}")
     if args.comparar:
         compare(plc, proposed)
     if args.aplicar:

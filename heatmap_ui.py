@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 import time
@@ -26,6 +27,8 @@ NO_COLOR = QColor(0, 0, 0, 0)
 # Por debajo del verde: no tapa a las estaciones evaluadas de la misma celda
 NOT_EVALUABLE_GREY = QColor(208, 208, 208, 160)
 BLOCK_KINDS = ("bloqueo", "atasco", "paso", "con_paleta", "cobertura_bloqueo")
+DESTACKER_KINDS = ("sin_paleta", "atasco_desapilado", "cobertura_desapilado")
+DESTACKER_CAUSES = ("sin_pila", "cargando", "desapilando", "entregando")
 
 LIVE_LABELS = {
     "sin_dato": "sin dato",
@@ -227,6 +230,27 @@ def block_history_style(episodes, base_time_s, scale_pct):
     return color, " | ".join(parts)
 
 
+def destacker_summary(data, gap_s):
+    """Falta de paletas de una desapiladora en el periodo; None si no se leyeron sus señales."""
+    episodes = data.get("destacker", [])
+    valid = sum(d for kind, d, _ in episodes if kind == "cobertura_desapilado")
+    jams = [d for kind, d, _ in episodes if kind == "atasco_desapilado"]
+    if valid <= 0 and not jams:
+        return None
+    gaps = [(d, causes) for kind, d, causes in episodes if kind == "sin_paleta" and d > gap_s]
+    total = sum(d for d, _ in gaps)
+    by_cause = {name: sum(causes.get(name, 0.0) for _, causes in gaps)
+                for name in DESTACKER_CAUSES}
+    return {
+        "starved_s": total,
+        "pct": 100.0 * total / valid if valid > 0 else 0.0,
+        "gaps": len(gaps),
+        "shares": {name: 100.0 * value / total if total else 0.0
+                   for name, value in by_cause.items()},
+        "jams": jams,
+    }
+
+
 def bank_summary(data):
     """Totales de un banco en el periodo; None si no se leyeron sus señales."""
     valid = data.get("bank_valid", 0.0)
@@ -348,32 +372,41 @@ class HeatmapReader(QObject):
                 ).fetchone():
                     # Los tramos que cruzan el inicio del periodo cuentan recortados
                     overlapping = ", ".join(
-                        f"'{kind}'" for kind in ("cobertura", "cobertura_banco", *BLOCK_KINDS))
+                        f"'{kind}'" for kind in
+                        ("cobertura", "cobertura_banco", *BLOCK_KINDS, *DESTACKER_KINDS))
                     episode_rows = conn.execute(f"""
                         SELECT plc, station, kind, duration_s, status, close_reason, rule_version,
-                               start_ts, end_ts
+                               start_ts, end_ts, state_seconds
                         FROM heatmap_episodes
                         WHERE start_ts <= ?
                           AND (start_ts >= ? OR (kind IN ({overlapping}) AND end_ts >= ?))
                     """, (self.end, self.start, self.start))
                     for (plc, station, kind, duration, status, reason, version,
-                         start_ts, end_ts) in episode_rows:
+                         start_ts, end_ts, state_seconds) in episode_rows:
                         blocking = kind in BLOCK_KINDS
+                        destacking = kind in DESTACKER_KINDS
                         # No mezclar en una media estancias medidas con definiciones distintas
                         versions = self.block_versions if blocking else self.dwell_versions
-                        if versions.get(station, version) != version:
+                        if versions.get(station, version) != version and not destacking:
                             continue
                         entry = totals.setdefault(
                             station, {"valid": 0.0, "occupied": 0.0, "tx_seconds": 0.0, "tx_count": 0}
                         )
-                        if blocking or kind == "cobertura_banco":
+                        share = 1.0
+                        if blocking or destacking or kind == "cobertura_banco":
                             if start_ts < self.start or end_ts > self.end:
-                                duration = max(0.0, (
+                                clipped = max(0.0, (
                                     datetime.fromisoformat(min(end_ts, self.end))
                                     - datetime.fromisoformat(max(start_ts, self.start))
                                 ).total_seconds())
+                                share = clipped / duration if duration else 0.0
+                                duration = clipped
                         if blocking:
                             entry.setdefault("block", []).append((kind, duration, start_ts))
+                        elif destacking:
+                            causes = {name: seconds * share
+                                      for name, seconds in json.loads(state_seconds).items()}
+                            entry.setdefault("destacker", []).append((kind, duration, causes))
                         elif kind == "cobertura_banco":
                             entry["bank_valid"] = entry.get("bank_valid", 0.0) + duration
                         else:
@@ -398,7 +431,7 @@ class HeatmapReader(QObject):
 
 class HeatmapWindow(QMainWindow):
     def __init__(self, db_path, rules=(), pfd_path=None, base_time_s=5.0, maps=None,
-                 block_rules=(), bank_rules=()):
+                 block_rules=(), bank_rules=(), destacker_rules=()):
         super().__init__()
         self.db_path = db_path
         self.maps = maps or {}
@@ -408,6 +441,7 @@ class HeatmapWindow(QMainWindow):
         self.rules = {rule.station: rule for _, rule in rules}
         self.block_rules = {rule.station: rule for _, rule in block_rules}
         self.banks = {rule.station: rule for _, rule in bank_rules}
+        self.destackers = {rule.station: rule for _, rule in destacker_rules}
         self.live = {}
         self.thread = None
         self.reader = None
@@ -523,28 +557,17 @@ class HeatmapWindow(QMainWindow):
         legend_label.setWordWrap(True)
         layout.addWidget(legend_label)
 
-        self.bank_table = None
+        self.bank_table = self.destacker_table = None
         if self.banks:
-            headers = ["Banco", "LP", "Extraídas", "Extraídas/h", "Devueltas", "Devueltas/h",
-                       "Espera media / máx.", "Petición"]
-            self.bank_title = QLabel()
-            layout.addWidget(self.bank_title)
-            self.bank_table = QTableWidget(len(self.banks), len(headers))
-            self.bank_table.setHorizontalHeaderLabels(headers)
-            self.bank_table.verticalHeader().setVisible(False)
-            self.bank_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-            self.bank_table.setEditTriggers(QTableWidget.NoEditTriggers)
-            self.bank_table.setFixedHeight(30 + 24 * len(self.banks))
-            for row in range(len(self.banks)):
-                self.bank_table.setRowHeight(row, 24)
-            layout.addWidget(self.bank_table)
-            # Oculta por defecto para dejar el plano a la vista
-            self.bank_button = QPushButton("Bancos de reparación")
-            self.bank_button.setCheckable(True)
-            for widget in (self.bank_title, self.bank_table):
-                widget.hide()
-                self.bank_button.toggled.connect(widget.setVisible)
-            selection.addWidget(self.bank_button)
+            self.bank_title, self.bank_table, self.bank_button = self._toggle_table(
+                layout, selection, "Bancos de reparación", len(self.banks),
+                ["Banco", "LP", "Extraídas", "Extraídas/h", "Devueltas", "Devueltas/h",
+                 "Espera media / máx.", "Petición"])
+        if self.destackers:
+            self.destacker_title, self.destacker_table, self.destacker_button = self._toggle_table(
+                layout, selection, "Desapiladoras", len(self.destackers),
+                ["Desapiladora", "Alimenta", "Sin paleta", "Huecos", "Sin pila", "Cargando",
+                 "Desapilando", "Entregando", "Atascos"])
 
         self.scene = QGraphicsScene(self)
         self.view = QGraphicsView(self.scene)
@@ -558,7 +581,7 @@ class HeatmapWindow(QMainWindow):
                 xlsx_path=pfd_path,
                 scene=self.scene,
                 known_stations=(set(self.map_stations) | set(self.rules) | set(self.block_rules)
-                                | set(self.banks)),
+                                | set(self.banks) | set(self.destackers)),
                 default_station_color=NO_DATA_GREY,
             )
         else:
@@ -591,6 +614,27 @@ class HeatmapWindow(QMainWindow):
         self.stale_timer.start(500)
         if self.live_check.isChecked():
             self.recolor_markers()
+
+    @staticmethod
+    def _toggle_table(layout, buttons, text, rows, headers):
+        """Tabla oculta por defecto para dejar el plano a la vista, con su botón."""
+        title = QLabel()
+        table = QTableWidget(rows, len(headers))
+        table.setHorizontalHeaderLabels(headers)
+        table.verticalHeader().setVisible(False)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        table.setEditTriggers(QTableWidget.NoEditTriggers)
+        table.setFixedHeight(30 + 24 * rows)
+        for row in range(rows):
+            table.setRowHeight(row, 24)
+        button = QPushButton(text)
+        button.setCheckable(True)
+        for widget in (title, table):
+            layout.addWidget(widget)
+            widget.hide()
+            button.toggled.connect(widget.setVisible)
+        buttons.addWidget(button)
+        return title, table, button
 
     def update_live(self, snapshots):
         self.live = dict(snapshots)
@@ -741,10 +785,56 @@ class HeatmapWindow(QMainWindow):
                 marker.setBrush(QBrush(NOT_EVALUABLE_GREY))
                 marker.setToolTip(f"{name} | extraídas: {extracted} | devueltas: {returned}")
 
+    def _paint_destackers(self):
+        live = self.live_check.isChecked()
+        self.destacker_title.setText(
+            "Desapiladoras: " + ("situación actual" if live else "periodo seleccionado")
+            + " · sin paleta = salida vacía más del hueco normal")
+        for row, (name, rule) in enumerate(sorted(self.destackers.items())):
+            values = [name, rule.next] + ["-"] * 7
+            color, text = NO_DATA_GREY, "sin dato"
+            if live:
+                snapshot, received = self.live.get(("desapilador", name), (None, 0.0))
+                if snapshot and time.monotonic() - received <= snapshot["max_gap_s"] + 1:
+                    color, text = DEFAULT_GREEN, "alimentando"
+                    if snapshot["status"] == "sin_dato":
+                        color, text = NO_DATA_GREY, "sin dato"
+                    elif snapshot["status"] == "fuera_auto":
+                        color, text = OUT_OF_AUTO_GREY, LIVE_LABELS["fuera_auto"]
+                    elif (snapshot["gap_s"] or 0) > rule.gap_s:
+                        cause = (snapshot["cause"] or "").replace("_", " ")
+                        color, text = severity_color(0.5), (
+                            f"sin paleta {snapshot['gap_s']:.0f}s ({cause})")
+                    if (snapshot["jam_s"] or 0) >= rule.jam_s:
+                        color, text = severity_color(1.0), f"ATASCO {snapshot['jam_s']:.0f}s"
+                values[2] = text
+            else:
+                data = destacker_summary(self.last_totals.get(name, {}), rule.gap_s)
+                if data:
+                    jams = data["jams"]
+                    color = severity_color(
+                        1.0 if jams else min(1.0, data["pct"] / self.scale_spin.value()))
+                    text = f"sin paleta {data['pct']:.0f}% | atascos: {len(jams)}"
+                    values[2:] = [
+                        f"{data['starved_s'] / 60:.1f} min ({data['pct']:.0f}%)",
+                        str(data["gaps"]),
+                        *(f"{data['shares'][cause]:.0f}%" for cause in DESTACKER_CAUSES),
+                        f"{len(jams)}, máx. {max(jams):.0f}s" if jams else "0"]
+                else:
+                    values[2] = "sin dato"
+            for column, value in enumerate(values):
+                self.destacker_table.setItem(row, column, QTableWidgetItem(value))
+            marker = self.markers.get(name)
+            if marker:
+                marker.setBrush(QBrush(color))
+                marker.setToolTip(f"{name} | {text}")
+
     def paint_cells(self):
         """Cada celda toma el peor color de las estaciones fusionadas en ella."""
         if self.bank_table is not None:
             self._paint_banks()
+        if self.destacker_table is not None:
+            self._paint_destackers()
         for item, names in self.cells:
             markers = [self.markers[name] for name in names]
             visible = [marker for marker in markers if marker.isVisible()]
